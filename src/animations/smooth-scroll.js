@@ -1,7 +1,12 @@
 export function initSmoothScroll({ Lenis, gsap, ScrollTrigger }) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {}
 
-  const lenis = new Lenis()
+  const lenis = new Lenis({
+    lerp: 0.1,
+    wheelMultiplier: 1.15,
+    touchMultiplier: 1.4,
+    smoothWheel: true,
+  })
 
   lenis.on('scroll', ScrollTrigger.update)
 
@@ -10,7 +15,8 @@ export function initSmoothScroll({ Lenis, gsap, ScrollTrigger }) {
   }
 
   gsap.ticker.add(updateLenis)
-  gsap.ticker.lagSmoothing(0)
+  // 500ms threshold with 33ms target prevents jerky frame-drops while maintaining silky continuity
+  gsap.ticker.lagSmoothing(500, 33)
 
   return () => {
     gsap.ticker.remove(updateLenis)

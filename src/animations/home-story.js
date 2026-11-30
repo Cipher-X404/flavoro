@@ -43,7 +43,7 @@ export function initHomeStory() {
   if (hero && !reduce) {
     const title = hero.querySelector('.hero-title')
     const lines = title ? [...title.children] : []
-    const rises = [...hero.querySelectorAll('.hm-rise')]
+    const rises = [...hero.querySelectorAll('.hm-rise:not(.hm-overline)')]
     const film = hero.querySelector('.hero-bg')
     const meta = hero.querySelector('.hm-hero-meta')
 
@@ -81,17 +81,16 @@ export function initHomeStory() {
   /* ---------------------------------------------------------------------
      the sheet underneath recedes as the next one rises over it
      ------------------------------------------------------------------- */
-  // The recede only makes sense while the scenes are stacked. Phones on their
-  // side fall back to normal flow (see the 520px height query in the stylesheet)
-  // and get none of it — the listener keeps the two in step on rotation.
-  const stackedQuery = window.matchMedia('(min-height: 521px)')
+  // The recede only makes sense while the scenes are stacked on desktop
+  // viewports. Phones and landscape handsets fall back to normal flow so every
+  // section takes only the height its content needs.
+  const stackedQuery = window.matchMedia('(min-width: 901px) and (min-height: 521px)')
   let coverTweens = []
 
   const buildCover = () => {
     if (reduce || coverTweens.length) return
-    const lastPanel = root.querySelector('.hm-footer-panel')
     scenes.forEach((scene, index) => {
-      const next = scenes[index + 1] || lastPanel
+      const next = scenes[index + 1]
       if (!next) return
       coverTweens.push(remember(gsap.to(scene, {
         scale: 0.94,
@@ -264,8 +263,17 @@ export function initHomeStory() {
   }
 
   syncRail()
-  on(window, 'scroll', syncRail, { passive: true })
-  on(window, 'resize', syncRail)
+  let railQueued = false
+  const requestSyncRail = () => {
+    if (railQueued) return
+    railQueued = true
+    requestAnimationFrame(() => {
+      railQueued = false
+      syncRail()
+    })
+  }
+  on(window, 'scroll', requestSyncRail, { passive: true })
+  on(window, 'resize', requestSyncRail)
   if (railFill) cleanups.push(() => gsap.set(railFill, { scaleY: 0 }))
 
   /* ---------------------------------------------------------------------

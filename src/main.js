@@ -11,8 +11,12 @@ import { initializeIcons } from './icons.js'
 import { renderPage } from './pages.js'
 import { applyLocalSettings, showLocalUpdate } from './site-updates.js'
 import { initEndlessCorridor } from './components/ui/endless.js'
+import { initGallerySections } from './components/ui/gallery-sections.js'
 import { initTeamLanyardRail } from './components/ui/team-lanyard-rail.js'
+import { initMarqueeAlongSvgPath } from './components/ui/marquee-along-svg-path.js'
 import { initRoadMapGallery } from './components/ui/road-map-gallery.js'
+import { initLiquidGlassButtons } from './components/ui/liquid-glass.js'
+import { initHearthAmbienceUI } from './components/hearth-ambience.js'
 import { articleSchema, breadcrumbSchema, restaurantSchema } from './components/site-meta.js'
 import { getOpeningHours } from './data/contact.js'
 
@@ -22,11 +26,14 @@ let teardownSmoothScroll
 let teardownAnimations
 let teardownPreloader
 let teardownEndless
+let teardownGallery
 let teardownHome
 let teardownHomeHero
 let teardownContact
 let teardownMaps
+let teardownAboutMarquee
 let teardownJournal
+let teardownLiquidGlass
 
 /**
  * Structured data is injected at runtime rather than pasted into thirty
@@ -310,6 +317,12 @@ function initialize() {
     })
   }))
 
+  // Handle browser back/forward navigation
+  window.addEventListener('popstate', () => {
+    // Reload the page when navigating with browser back/forward buttons
+    window.location.reload()
+  })
+
   if (page === 'login' || page === 'signup') import('./user-auth.js').then(({ initUserAuth }) => initUserAuth())
 
   if (page === 'checkout') import('./checkout.js').then(({ initCheckout }) => initCheckout())
@@ -324,17 +337,43 @@ function initialize() {
     import('./reservation-features.js').then(({ initReservationFeatures }) => initReservationFeatures())
   } else if (page === 'blog' || page.startsWith('journal-') || page === 'dispatch') {
     import('./journal-page.js').then(({ initJournalPage }) => { teardownJournal = initJournalPage() })
-  } else if (page === 'contact') {
+  } else if (page === 'contact' || page === 'visit') {
     import('./editorial-features.js').then(({ initEditorialFeatures }) => initEditorialFeatures())
     import('./contact-page.js').then(({ initContactPage }) => { teardownContact = initContactPage() })
     teardownMaps = initRoadMapGallery()
   } else if (page === 'about') {
     import('./editorial-features.js').then(({ initEditorialFeatures }) => initEditorialFeatures())
     initTeamLanyardRail()
+    teardownAboutMarquee = initMarqueeAlongSvgPath()
     initializeIcons()
   } else if (page === 'gallery') {
     teardownEndless = initEndlessCorridor()
+    teardownGallery = initGallerySections()
   }
+
+  // Sensory Ambience: procedural wood-fired hearth audio toggle
+  initHearthAmbienceUI()
+
+  // "Your Setting" zone cards → scroll to booking wizard & pre-select zone
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-select-zone]')
+    if (!btn) return
+    const zoneId = btn.dataset.selectZone
+    const bookSection = document.getElementById('book')
+    if (bookSection) {
+      bookSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // After scroll settles, trigger the matching zone tile in the wizard
+      setTimeout(() => {
+        const zoneBtn = bookSection.querySelector(
+          `[data-rsv-action="zone"][data-zone="${zoneId}"]`
+        )
+        if (zoneBtn) zoneBtn.click()
+      }, 650)
+    }
+  })
+
+  // Apple Tahoe Liquid Glass Buttons & Interactive Proximity Physics
+  teardownLiquidGlass = initLiquidGlassButtons()
 
   requestAnimationFrame(() => ScrollTrigger.refresh())
 }
@@ -348,9 +387,15 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
   teardownContact?.()
   teardownMaps?.()
   teardownMaps = undefined
+  teardownAboutMarquee?.()
+  teardownAboutMarquee = undefined
   teardownJournal?.()
   teardownPreloader?.destroy?.()
   teardownAnimations?.()
   teardownSmoothScroll?.()
   teardownEndless?.()
+  teardownEndless = undefined
+  teardownGallery?.()
+  teardownGallery = undefined
+  teardownLiquidGlass?.()
 })

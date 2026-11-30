@@ -25,6 +25,11 @@ export const FLAVORO_WORDS = [
 
 // A hand-drawn cloche: stroke-dash animation keeps the illustration crisp at every size.
 export function initPreloader({ words = FLAVORO_WORDS, minDuration = 1800, maxDuration = 4000, onReveal, onComplete } = {}) {
+  const alreadySeen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('flavoro_preloader_seen') === '1'
+  if (alreadySeen) {
+    minDuration = 500
+    maxDuration = 1000
+  }
   document.getElementById('flavoro-preloader')?.remove()
   document.body.insertAdjacentHTML('afterbegin', `
     <div class="flavoro-preloader" id="flavoro-preloader" aria-hidden="true">
@@ -72,6 +77,7 @@ export function initPreloader({ words = FLAVORO_WORDS, minDuration = 1800, maxDu
   function triggerOutro() {
     if (started || destroyed) return
     started = true
+    try { sessionStorage.setItem('flavoro_preloader_seen', '1') } catch {}
     loop.kill()
     if (reduced) {
       onReveal?.()

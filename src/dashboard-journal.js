@@ -14,6 +14,7 @@
 
 import {
   JOURNAL_IMAGE_LIMIT,
+  JOURNAL_IMAGE_PRESETS,
   JOURNAL_STRANDS,
   countWords,
   deletePost,
@@ -283,10 +284,32 @@ function editorView(ctx) {
         </div>
         <input type="file" id="jrn-file" accept="image/*" hidden>
         <div class="jrn-field-pair">
-          <button type="button" class="ios-chip-btn" id="jrn-pick"><i data-lucide="image"></i> Choose photo</button>
+          <button type="button" class="ios-chip-btn" id="jrn-pick"><i data-lucide="image"></i> Choose file</button>
           ${p.image ? '<button type="button" class="ios-chip-btn danger" id="jrn-clear-image"><i data-lucide="x"></i> Remove</button>' : ''}
         </div>
-        <p class="jrn-hint">Under ${(JOURNAL_IMAGE_LIMIT / 1_000_000).toFixed(1)} MB. Photographs are stored with the post in this browser, so keep them web-sized.</p>
+
+        <div style="margin-top: 12px;">
+          <label class="ios-label">
+            Or paste image URL
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <input type="url" id="jrn-url-input" placeholder="https://... or /images/..." value="${p.image && !p.image.startsWith('data:') ? ctx.escape(p.image) : ''}">
+              <button type="button" class="ios-chip-btn" id="jrn-apply-url" style="white-space:nowrap;">Apply</button>
+            </div>
+          </label>
+        </div>
+
+        <div style="margin-top: 10px;">
+          <span class="jrn-hint" style="display:block;margin-bottom:6px;">Or pick from house archive:</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${JOURNAL_IMAGE_PRESETS.map((preset) => `
+              <button type="button" class="ios-chip-btn jrn-preset-btn" data-preset-url="${ctx.escape(preset.url)}" style="font-size:10px;padding:4px 8px;">
+                ${ctx.escape(preset.label)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <p class="jrn-hint" style="margin-top:10px;">Under ${(JOURNAL_IMAGE_LIMIT / 1_000_000).toFixed(1)} MB. Uploaded photographs are downsampled for local storage.</p>
         <label class="ios-label">
           Caption
           <input name="caption" maxlength="220" placeholder="The room at 10:40 PM, after the last plate." value="${ctx.escape(p.caption || '')}">
@@ -313,6 +336,7 @@ function editorView(ctx) {
           <i data-lucide="${p.status === 'published' ? 'check-circle-2' : 'clock'}"></i>
           <span>${p.status === 'published' ? 'Live on the blog' : 'Draft — nobody can see this yet'}</span>
         </div>
+        <button type="button" class="ios-action-btn ghost" id="jrn-preview-btn"><i data-lucide="eye"></i> <span>Preview article</span></button>
         <button type="submit" class="ios-action-btn primary" id="jrn-save"><i data-lucide="check"></i> <span>Save draft</span></button>
         <button type="button" class="ios-action-btn" id="jrn-publish"><i data-lucide="flame"></i> <span>Publish now</span></button>
         <p class="jrn-hint">Publishing files the piece under the Journal, newest first, with its own URL and reading time.</p>
@@ -514,6 +538,37 @@ export function bindJournalStudio(root, ctx) {
     }
   }
 
+  root.querySelector('#jrn-apply-url')?.addEventListener('click', () => {
+    const urlInput = root.querySelector('#jrn-url-input')
+    const val = (urlInput?.value || '').trim()
+    if (!val) {
+      ctx.toast('Please enter a valid image URL.', 'info')
+      return
+    }
+    editing = readForm(form)
+    editing.image = val
+    dirty = true
+    ctx.show('journal')
+    ctx.toast('Photograph URL set.', 'success')
+  })
+
+  root.querySelectorAll('.jrn-preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const url = btn.dataset.presetUrl
+      if (!url) return
+      editing = readForm(form)
+      editing.image = url
+      dirty = true
+      ctx.show('journal')
+      ctx.toast(`Preset selected: ${btn.textContent.trim()}`, 'success')
+    })
+  })
+
+  root.querySelector('#jrn-preview-btn')?.addEventListener('click', () => {
+    const post = readForm(form)
+    showPreviewModal(post, ctx)
+  })
+
   root.querySelector('#jrn-pick')?.addEventListener('click', () => fileInput?.click())
   fileInput?.addEventListener('change', () => {
     const file = fileInput.files?.[0]
@@ -616,4 +671,104 @@ export function previewSlug(title) {
 export function resetJournalStudio() {
   editing = null
   dirty = false
+}
+
+function showPreviewModal(post, ctx) {
+  const existing = document.getElementById('jrn-preview-modal')
+  if (existing) existing.remove()
+
+  const paragraphs = post.paragraphs || []
+  const sections = post.sections || []
+  const sidebarItems = post.sidebarItems || []
+
+  const modal = document.createElement('div')
+  modal.id = 'jrn-preview-modal'
+  modal.className = 'ios-modal-backdrop'
+  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,8,6,0.85);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;'
+  
+  modal.innerHTML = `
+    <div class="ios-modal-card" style="position:relative;width:100%;max-width:780px;max-height:90vh;background:#171310;border:1px solid rgba(255,255,255,0.12);border-radius:24px;padding:clamp(20px,4vw,36px);overflow-y:auto;box-shadow:0 30px 80px rgba(0,0,0,0.6);color:#f7f3ee;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:16px;margin-bottom:20px;">
+        <span style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:var(--orange,#f88a08);">DISPATCH PREVIEW</span>
+        <button type="button" id="jrn-preview-close" style="width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,0.08);color:#fff;border:none;cursor:pointer;">✕</button>
+      </div>
+
+      <div class="art-preview-inner" style="font-family:var(--sans);">
+        <p style="font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:var(--orange,#f88a08);margin:0 0 8px;">${ctx.escape(post.eyebrow || post.strand || 'THE JOURNAL')}</p>
+        <h1 style="font:italic 400 clamp(28px,4vw,38px)/1.15 var(--serif,serif);margin:0 0 12px;color:#fff;">${ctx.escape(post.title || 'Untitled Dispatch')}</h1>
+        ${post.subtitle ? `<p style="font-size:16px;line-height:1.55;color:#a3988b;margin:0 0 20px;">${ctx.escape(post.subtitle)}</p>` : ''}
+        
+        <div style="display:flex;flex-wrap:wrap;gap:18px;font-size:12px;color:#6e6459;border-top:1px solid rgba(255,255,255,0.06);border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 0;margin-bottom:24px;">
+          <span>By <b>${ctx.escape(post.author || 'Author')}</b>${post.role ? ` · ${ctx.escape(post.role)}` : ''}</span>
+          <span>Filed: <b>${ctx.escape(post.date || 'Today')}</b></span>
+          <span>Read time: <b>${readingMinutes(post)} min</b></span>
+        </div>
+
+        ${post.image ? `
+          <div style="margin-bottom:24px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
+            <img src="${ctx.escape(post.image)}" alt="" style="width:100%;max-height:380px;object-fit:cover;display:block;">
+            ${post.caption ? `<p style="font-size:11.5px;color:#a3988b;padding:8px 12px;margin:0;background:rgba(255,255,255,0.02);font-style:italic;">${ctx.escape(post.caption)}</p>` : ''}
+          </div>
+        ` : ''}
+
+        <div style="font-size:15px;line-height:1.75;color:#dcd5cc;">
+          ${paragraphs.map((p) => `<p style="margin:0 0 16px;">${ctx.escape(p)}</p>`).join('')}
+        </div>
+
+        ${sections.map((sec, i) => `
+          <div style="margin:28px 0 20px;border-top:1px solid rgba(255,255,255,0.06);padding-top:20px;">
+            <span style="font-size:10px;font-weight:700;color:var(--orange,#f88a08);letter-spacing:0.15em;">CHAPTER ${String(i + 1).padStart(2, '0')}</span>
+            <h2 style="font:italic 400 24px/1.2 var(--serif,serif);margin:6px 0 14px;color:#fff;">${ctx.escape(sec.heading || `Chapter ${i + 1}`)}</h2>
+            ${(sec.paragraphs || []).map((p) => `<p style="font-size:15px;line-height:1.75;color:#dcd5cc;margin:0 0 16px;">${ctx.escape(p)}</p>`).join('')}
+          </div>
+        `).join('')}
+
+        ${post.pullQuote ? `
+          <blockquote style="margin:28px 0;padding:20px 24px;border-left:3px solid var(--orange,#f88a08);background:rgba(248,138,8,0.06);border-radius:0 12px 12px 0;">
+            <p style="font:italic 400 18px/1.4 var(--serif,serif);margin:0;color:#fff;">“${ctx.escape(post.pullQuote)}”</p>
+          </blockquote>
+        ` : ''}
+
+        ${sidebarItems.length ? `
+          <div style="margin:28px 0;padding:16px 20px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;">
+            <h4 style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;margin:0 0 12px;color:var(--orange,#f88a08);">${ctx.escape(post.sidebarTitle || 'Particulars')}</h4>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+              ${sidebarItems.map(([t, v]) => `
+                <div>
+                  <div style="font-size:10.5px;color:#6e6459;text-transform:uppercase;">${ctx.escape(t)}</div>
+                  <div style="font-size:13px;font-weight:600;color:#fff;margin-top:2px;">${ctx.escape(v)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${post.closeNote ? `
+          <div style="margin:24px 0 12px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.06);font-size:13.5px;font-style:italic;color:#a3988b;">
+            <p style="margin:0;">${ctx.escape(post.closeNote)}</p>
+          </div>
+        ` : ''}
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-top:24px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);">
+        <button type="button" id="jrn-preview-done" class="ios-action-btn primary" style="padding:10px 24px;border-radius:999px;background:var(--orange,#f88a08);color:#fff;font-weight:600;cursor:pointer;">Done Previewing</button>
+      </div>
+    </div>
+  `
+
+  document.body.appendChild(modal)
+
+  const close = () => modal.remove()
+  modal.querySelector('#jrn-preview-close')?.addEventListener('click', close)
+  modal.querySelector('#jrn-preview-done')?.addEventListener('click', close)
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close()
+  })
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      close()
+      window.removeEventListener('keydown', onKey)
+    }
+  }
+  window.addEventListener('keydown', onKey)
 }

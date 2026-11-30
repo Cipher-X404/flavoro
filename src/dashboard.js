@@ -84,6 +84,7 @@ import {
 import { resetCollection } from './data/store.js'
 import { bindJournalStudio, journalStudioPanel, resetJournalStudio } from './dashboard-journal.js'
 import { getPublishedPosts } from './data/journal-store.js'
+import { articles } from './data/journal.js'
 
 const resetTableCollection = () => resetCollection('tables')
 
@@ -985,7 +986,10 @@ function settingsPanel() {
 function journalPanel() {
   return journalStudioPanel({
     escape,
-    publishedSlugs: getPublishedPosts().map((post) => post.slug).filter(Boolean),
+    publishedSlugs: [
+      ...Object.keys(articles),
+      ...getPublishedPosts().map((post) => post.slug).filter(Boolean),
+    ],
   })
 }
 

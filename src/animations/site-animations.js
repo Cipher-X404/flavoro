@@ -31,7 +31,7 @@ export function initSiteAnimations({ gsap, ScrollTrigger, autoPlayHero = true } 
   // main thread and the compositor free for the content actually on screen;
   // this was the difference between a 16.7ms and a 66ms p95 scroll on the
   // about page. Play state is restored when the section comes back.
-  const ambient = [...document.querySelectorAll('.fla-ember-field, .hm-spice-field, .fla-ribbon-track')]
+  const ambient = [...document.querySelectorAll('.fla-ember-field, .hm-spice-field')]
   if (ambient.length && typeof IntersectionObserver === 'function') {
     const io = new IntersectionObserver(
       (entries) => {
@@ -74,25 +74,27 @@ export function initSiteAnimations({ gsap, ScrollTrigger, autoPlayHero = true } 
   })
 
   gsap.utils.toArray('.reveal').forEach((el) => gsap.from(el, {
-    y: 50, opacity: 0, duration: .95, ease: 'power3.out',
-    scrollTrigger: { trigger: el, start: 'top 87%', once: true },
+    y: 28, opacity: 0, scale: 0.985, duration: .7, ease: 'power2.out',
+    scrollTrigger: { trigger: el, start: 'top 88%', once: true },
   }))
   gsap.utils.toArray('.reveal-card').forEach((el, i) => gsap.from(el, {
-    y: 45, opacity: 0, rotate: i % 2 ? 1.2 : -1.2, duration: .85, ease: 'power3.out',
+    y: 24, opacity: 0, scale: 0.98, rotate: i % 2 ? 0.8 : -0.8, duration: .65, ease: 'power2.out',
     scrollTrigger: { trigger: el, start: 'top 90%', once: true },
   }))
   gsap.utils.toArray('.reveal-image').forEach((el) => {
     const image = el.querySelector('img')
-    gsap.from(el, { clipPath: 'inset(0 0 100% 0)', duration: 1.2, ease: 'power4.inOut', scrollTrigger: { trigger: el, start: 'top 85%', once: true } })
-    if (image) gsap.from(image, { scale: 1.18, duration: 1.5, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 85%', once: true } })
+    gsap.from(el, { clipPath: 'inset(0 0 100% 0)', duration: .9, ease: 'power3.inOut', scrollTrigger: { trigger: el, start: 'top 86%', once: true } })
+    if (image) gsap.from(image, { scale: 1.1, duration: 1.1, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 86%', once: true } })
   })
 
   document.querySelectorAll('.magnetic').forEach((el) => {
+    if (el.dataset.liquidGlassActive) return
     const move = (event) => {
+      if (el.dataset.liquidGlassActive) return
       const r = el.getBoundingClientRect()
-      gsap.to(el, { x: (event.clientX - r.left - r.width / 2) * .18, y: (event.clientY - r.top - r.height / 2) * .18, duration: .3 })
+      gsap.to(el, { x: (event.clientX - r.left - r.width / 2) * .18, y: (event.clientY - r.top - r.height / 2) * .18, duration: .2 })
     }
-    const leave = () => gsap.to(el, { x: 0, y: 0, duration: .55, ease: 'elastic.out(1,.4)' })
+    const leave = () => gsap.to(el, { x: 0, y: 0, duration: .4, ease: 'power2.out' })
     el.addEventListener('mousemove', move); el.addEventListener('mouseleave', leave)
     cleanups.push(() => { el.removeEventListener('mousemove', move); el.removeEventListener('mouseleave', leave) })
   })
@@ -101,8 +103,8 @@ export function initSiteAnimations({ gsap, ScrollTrigger, autoPlayHero = true } 
   cursor.className = 'custom-cursor'
   cursor.innerHTML = '<span></span>'
   document.body.append(cursor)
-  const xTo = gsap.quickTo(cursor, 'x', { duration: .25, ease: 'power3' })
-  const yTo = gsap.quickTo(cursor, 'y', { duration: .25, ease: 'power3' })
+  const xTo = gsap.quickTo(cursor, 'x', { duration: .12, ease: 'power2.out' })
+  const yTo = gsap.quickTo(cursor, 'y', { duration: .12, ease: 'power2.out' })
   let cursorVisible = false
   const mouseMove = (e) => {
     xTo(e.clientX); yTo(e.clientY)

@@ -2,8 +2,10 @@ import { closePage, dishCard, footer, header, pageHero, sectionHead } from './co
 import { articles, JOURNAL_ORDER, JOURNAL_SECTIONS } from './data/journal.js'
 import { getPublishedPosts } from './data/journal-store.js'
 import { renderEndlessSection } from './components/ui/endless.js'
+import { renderGallerySections } from './components/ui/gallery-sections.js'
 import { renderRoadMapGallery } from './components/ui/road-map-gallery.js'
 import { renderTeamLanyardRail } from './components/ui/team-lanyard-rail.js'
+import { renderMarqueeAlongSvgPath } from './components/ui/marquee-along-svg-path.js'
 
 import {
   HOUSE,
@@ -257,7 +259,13 @@ function home() {
       <h2 class="hm-table-title" id="hm-table-title">${hmMask(['Come eat', '<em>with us.</em>'])}</h2>
       <p class="hm-table-script" data-hm-fade>We’ll keep the fire on.</p>
       <div class="hm-table-foot">
-        <a class="hm-seal hm-seal--lg" href="/pages/reservations.html"><span class="hm-seal-orbit" aria-hidden="true"></span><b>Reserve</b><i>a table</i></a>
+        <a class="hm-reserve-cta" href="/pages/reservations.html">
+          <span class="hm-reserve-cta-copy">
+            <span class="hm-reserve-cta-note">Your evening starts here</span>
+            <b>Reserve a table</b>
+          </span>
+          <span class="hm-reserve-cta-arrow" aria-hidden="true">↗</span>
+        </a>
         <dl class="hm-details">
           <div><dt>Hours</dt><dd>Wednesday – Sunday · 5:30pm until late</dd></div>
           <div><dt>Hearth</dt><dd>Franklin &amp; Fell St, San Francisco</dd></div>
@@ -267,9 +275,8 @@ function home() {
     </div>
   </section>
 
-  <!-- 07 · THE FOOTER — part of the stack -->
-  <div class="hm-footer-panel">${footer()}</div>
-</main>`
+  <!-- 07 · THE FOOTER -->
+</main>${footer()}`
 }
 
 function about() {
@@ -378,16 +385,16 @@ function about() {
     </div>
   </section>
 
-  <div class="fla-ribbon" aria-hidden="true">
-    <div class="fla-ribbon-track">
-      <div class="fla-ribbon-group">
-        <span>WOOD FIRE</span><b>✳</b><span>SEASONAL PRODUCE</span><b>✳</b><span>LIVE OAK EMBERS</span><b>✳</b><span>HONEST HOSPITALITY</span><b>✳</b><span>NO SHORTCUTS</span><b>✳</b>
-      </div>
-      <div class="fla-ribbon-group">
-        <span>WOOD FIRE</span><b>✳</b><span>SEASONAL PRODUCE</span><b>✳</b><span>LIVE OAK EMBERS</span><b>✳</b><span>HONEST HOSPITALITY</span><b>✳</b><span>NO SHORTCUTS</span><b>✳</b>
-      </div>
-    </div>
-  </div>
+  ${renderMarqueeAlongSvgPath({
+    baseVelocity: 8,
+    slowdownOnHover: true,
+    draggable: true,
+    repeat: 2,
+    dragSensitivity: 0.1,
+    responsive: true,
+    grabCursor: true,
+    showPath: true,
+  })}
 
   <!-- 02 · STORY — the room before service -->
   <section class="fla-story" id="about-story" aria-labelledby="fla-story-title">
@@ -909,6 +916,7 @@ function gallery() {
       subline: 'Morning prep at dawn, wine poured at dusk, and laughter echoing late into the night.',
       caption: 'Flavoro Restaurant · Hayes Valley, San Francisco'
     })}
+    ${renderGallerySections()}
   </main>
   ${footer()}`
 }
@@ -926,32 +934,72 @@ function reservations() {
    </div>
  </section>
 
- <!-- NEW SECTION: Table Seating Settings (Reservations) -->
+ <!-- SECTION: Table Seating Settings (Reservations) -->
  <section id="seating" class="seating-section section-pad"><div class="container">
-   ${sectionHead('Your setting', 'Choose your <em>table backdrop.</em>', 'Every space at Flavoro offers a distinctly different sensory experience for your evening.')}
+   ${sectionHead('Your setting', 'Atmospheres around <em>the hearth.</em>', 'Four distinct dining environments shaped by live-oak fire, acoustic walnut, and open-air garden breeze. Choose your table atmosphere below.')}
    <div class="seating-grid">
-     <article class="space-card reveal-card">
-       <div class="space-image"><img src="${img.interior}" alt="Main Dining Room"><span class="space-tag">Atmospheric</span></div>
+     <article class="space-card setting-card setting-card--main reveal-card">
+       <div class="space-image"><img src="${img.interior}" alt="Main Dining Room"><span class="setting-index" aria-hidden="true">01 / 04</span><span class="space-tag">Atmospheric Salon</span></div>
        <div class="space-body">
          <h3>Main Dining Room</h3>
-         <p>Our signature salon featuring curved acoustic booths, soft warm glow, and relaxed conversation for groups and couples.</p>
-         <ul class="space-perks"><li><i data-lucide="users"></i> 1 to 6 guests</li><li><i data-lucide="music"></i> Ambient vinyl</li></ul>
+         <p>Curved acoustic booths, low conversational glow, and warm walnut tables. Ideal for couples and unhurried shared dinners.</p>
+         <ul class="space-perks">
+           <li><i data-lucide="users"></i> 1 to 6 guests</li>
+           <li><i data-lucide="disc"></i> Ambient vinyl</li>
+           <li><i data-lucide="sparkles"></i> Unhurried dining</li>
+         </ul>
+         <button type="button" class="button button-dark setting-select-btn" data-select-zone="main">
+           <span>Select Dining Room</span>
+           <i data-lucide="arrow-right"></i>
+         </button>
        </div>
      </article>
-     <article class="space-card reveal-card">
-       <div class="space-image"><img src="${img.hero}" alt="Fire Hearth Counter"><span class="space-tag">Interactive</span></div>
+     <article class="space-card setting-card setting-card--hearth reveal-card">
+       <div class="space-image"><img src="${img.hero}" alt="Fire Hearth Counter"><span class="setting-index" aria-hidden="true">02 / 04</span><span class="space-tag">Live Fire & Pass</span></div>
        <div class="space-body">
          <h3>Fire Hearth Counter</h3>
-         <p>High-top bar stools overlooking the glowing charcoal embers and plating pass. Perfect for date nights and solo food connoisseurs.</p>
-         <ul class="space-perks"><li><i data-lucide="flame"></i> 1 to 4 guests</li><li><i data-lucide="award"></i> Chef interaction</li></ul>
+         <p>High-top walnut stools facing the 700° wood-fired pass. Experience every sear, ember, and direct chef plating interaction.</p>
+         <ul class="space-perks">
+           <li><i data-lucide="flame"></i> 1 to 4 guests</li>
+           <li><i data-lucide="eye"></i> Direct pass view</li>
+           <li><i data-lucide="award"></i> Kitchen interaction</li>
+         </ul>
+         <button type="button" class="button button-dark setting-select-btn" data-select-zone="hearth">
+           <span>Select Hearth Counter</span>
+           <i data-lucide="arrow-right"></i>
+         </button>
        </div>
      </article>
-     <article class="space-card reveal-card">
-       <div class="space-image"><img src="${img.private}" alt="Garden Terrace"><span class="space-tag">Open Air</span></div>
+     <article class="space-card setting-card setting-card--terrace reveal-card">
+       <div class="space-image"><img src="${img.salad}" alt="Garden Terrace"><span class="setting-index" aria-hidden="true">03 / 04</span><span class="space-tag">Sheltered Open Air</span></div>
        <div class="space-body">
          <h3>Garden Terrace</h3>
-         <p>Sheltered leafy terrace with lanterns, gentle evening breeze, and outdoor heating. Weather-proofed for comfort in all seasons.</p>
-         <ul class="space-perks"><li><i data-lucide="leaf"></i> 2 to 8 guests</li><li><i data-lucide="moon"></i> Lantern lit</li></ul>
+         <p>Sheltered leafy pergola with overhead radiant heating and glowing amber lanterns. Fresh Pacific breeze in all seasons.</p>
+         <ul class="space-perks">
+           <li><i data-lucide="leaf"></i> 2 to 8 guests</li>
+           <li><i data-lucide="sun"></i> Heated pergola</li>
+           <li><i data-lucide="glass-water"></i> Botanical drinks</li>
+         </ul>
+         <button type="button" class="button button-dark setting-select-btn" data-select-zone="terrace">
+           <span>Select Garden Terrace</span>
+           <i data-lucide="arrow-right"></i>
+         </button>
+       </div>
+     </article>
+     <article class="space-card setting-card setting-card--private reveal-card">
+       <div class="space-image"><img src="${img.private}" alt="Private Alcove"><span class="setting-index" aria-hidden="true">04 / 04</span><span class="space-tag">Secluded Chamber</span></div>
+       <div class="space-body">
+         <h3>Private Alcove</h3>
+         <p>Tucked-away sanctuary framed by acoustic brass-lined wood screens. Complete privacy with dedicated cellar sommelier service.</p>
+         <ul class="space-perks">
+           <li><i data-lucide="wine"></i> 6 to 8 guests</li>
+           <li><i data-lucide="shield-check"></i> Acoustic privacy</li>
+           <li><i data-lucide="utensils"></i> Feasting menus</li>
+         </ul>
+         <button type="button" class="button button-dark setting-select-btn" data-select-zone="private">
+           <span>Select Private Alcove</span>
+           <i data-lucide="arrow-right"></i>
+         </button>
        </div>
      </article>
    </div>
@@ -1188,7 +1236,7 @@ function blog() {
 }
 
 function contact() {
-  return `
+  return `${header('Contact')}<main id="main-content" class="ct">
   <!-- The front door: live service state, the two ways in -->
   <section class="ct-hero" aria-labelledby="ct-title">
     <div class="ct-hero-media" aria-hidden="true">

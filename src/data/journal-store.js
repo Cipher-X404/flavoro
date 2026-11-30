@@ -50,6 +50,15 @@ export const JOURNAL_STRANDS = [
   { key: 'living', label: 'Living Cellar', raw: 'LIVING CELLAR' },
 ]
 
+export const JOURNAL_IMAGE_PRESETS = [
+  { label: 'Hearth & Coals', url: '/images/editorial/hearth-coals.jpg' },
+  { label: 'Market Fish', url: '/images/market-fish.jpg' },
+  { label: 'Dining Room', url: '/images/restaurant-interior.jpg' },
+  { label: 'Wood-fired Pasta', url: '/images/hero-pasta.jpg' },
+  { label: 'Cocktails & Cellar', url: '/images/cocktails.jpg' },
+  { label: 'Garden Harvest', url: '/images/garden-salad.jpg' },
+]
+
 const EMPTY = { drafts: [], published: [] }
 
 /* ------------------------------------------------------------------ read */
@@ -156,7 +165,9 @@ export function buildPost(input = {}) {
 
   if (!title) errors.push('A title is required.')
   if (paragraphs.length < 1) errors.push('The opening needs at least one paragraph.')
-  if (!input.image) errors.push('A lead photograph is required.')
+  if (input.status === 'published' && !input.image) {
+    errors.push('A lead photograph is required before publishing.')
+  }
   if (!text(input.author, 60)) errors.push('An author is required.')
   if (input.image && String(input.image).length > MAX_IMAGE_CHARS) {
     errors.push('That photograph is too large. Use one under about 2.5 MB.')
