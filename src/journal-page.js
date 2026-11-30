@@ -14,6 +14,7 @@
 
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { getServiceStatus } from './data/contact.js'
 import { isSubscribed, subscribeToDispatch } from './data/inquiries.js'
 
 const readIssue = () => {
@@ -163,15 +164,180 @@ function initIndex(cleanups) {
     })
   })
 
-  /* the cover photograph drifts a little as the headline rises */
+  /* the front page — a broadsheet masthead with a working issue rail. The
+     rail is the index: hovering a headline previews the dispatch on the front
+     page, clicking or focusing pins it, and the arrow keys walk the list. */
+  initFront(cleanups)
+  initFrontLive(cleanups)
+
+  /* the lead photograph drifts a little as the front page scrolls away */
   const cover = document.querySelector('[data-jrn-drift]')
   if (cover && !prefersReducedMotion()) {
     gsap.to(cover, {
       yPercent: 8,
       ease: 'none',
-      scrollTrigger: { trigger: '.jrn-cover', start: 'top top', end: 'bottom top', scrub: true },
+      scrollTrigger: { trigger: '.jrn-front', start: 'top top', end: 'bottom top', scrub: true },
     })
   }
+}
+
+/* The issue rail drives the front page. Post data comes from the printed
+   JSON manifest the page ships with (`.jr-issue-data`), so the markup and the
+   behaviour can never disagree about titles, photographs or links. */
+function initFront(cleanups) {
+  const story = document.querySelector('[data-jrn-front-story]')
+  const buttons = [...document.querySelectorAll('[data-jrn-front]')]
+  if (!story || !buttons.length) return
+
+  const posts = new Map(readIssue().map((post) => [Number(post.index), post]))
+  const figure = story.querySelector('[data-jrn-front-figure]')
+  const image = story.querySelector('.jrn-front-frame img')
+  const caption = story.querySelector('[data-jrn-front-caption]')
+  const copy = story.querySelector('[data-jrn-front-copy]')
+  const flag = story.querySelector('[data-jrn-front-flag]')
+  const kickerMeta = story.querySelector('[data-jrn-front-kicker-meta]')
+  const headline = story.querySelector('[data-jrn-front-headline]')
+  const dek = story.querySelector('[data-jrn-front-dek]')
+  const cta = story.querySelector('[data-jrn-front-cta]')
+  const byline = story.querySelector('[data-jrn-front-byline]')
+  const status = story.querySelector('[data-jrn-front-status]')
+
+  let activeIndex = Number(story.dataset.jrnFrontActive || 0)
+  let copyAnim = null
+  let figAnim = null
+  let swapTimer = 0
+
+  const bylineHTML = (post) => [
+    post.author || 'The Flavoro Journal',
+    post.role,
+    post.date,
+    post.readTime,
+  ].filter(Boolean).map((part) => `<span>${part}</span>`).join('')
+
+  const paint = (post) => {
+    if (image && image.getAttribute('src') !== post.image) image.setAttribute('src', post.image)
+    if (caption) {
+      caption.textContent = post.caption || ''
+      caption.hidden = !post.caption
+    }
+    if (headline) headline.textContent = post.title
+    if (dek) {
+      const text = post.dek || post.subtitle || ''
+      dek.textContent = text
+      dek.hidden = !text
+    }
+    if (kickerMeta) kickerMeta.textContent = [post.category, post.volume ? `Volume ${post.volume}` : ''].filter(Boolean).join(' · ')
+    if (flag) flag.hidden = Number(post.index) !== 0
+    if (cta) cta.setAttribute('href', post.url)
+    if (byline) byline.innerHTML = bylineHTML(post)
+    if (status) status.textContent = `Front page: ${post.title}`
+  }
+
+  const setActive = (index) => {
+    activeIndex = index
+    story.dataset.jrnFrontActive = String(index)
+    buttons.forEach((button) => {
+      const on = Number(button.dataset.jrnFront) === index
+      button.classList.toggle('is-active', on)
+      button.setAttribute('aria-pressed', String(on))
+    })
+  }
+
+  const swap = (index) => {
+    const post = posts.get(Number(index))
+    if (!post || Number(index) === activeIndex) {
+      if (post) setActive(index)
+      return
+    }
+    setActive(index)
+    if (prefersReducedMotion()) {
+      paint(post)
+      return
+    }
+    // Out for a beat, swap the copy, then settle back in. Re-hovering a
+    // different headline mid-flight simply restarts the exchange.
+    copyAnim?.cancel()
+    figAnim?.cancel()
+    window.clearTimeout(swapTimer)
+    copyAnim = copy?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }) ?? null
+    figAnim = figure?.animate([{ opacity: 1 }, { opacity: 0.3 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }) ?? null
+    swapTimer = window.setTimeout(() => {
+      paint(post)
+      copyAnim = copy?.animate(
+        [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
+      ) ?? null
+      figAnim = figure?.animate(
+        [{ opacity: 0.3 }, { opacity: 1 }],
+        { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
+      ) ?? null
+    }, 150)
+  }
+
+  const listen = (target, type, handler, options) => {
+    if (!target) return
+    target.addEventListener(type, handler, options)
+    cleanups.push(() => target.removeEventListener(type, handler, options))
+  }
+
+  buttons.forEach((button) => {
+    const index = Number(button.dataset.jrnFront)
+    listen(button, 'click', () => swap(index))
+    listen(button, 'focus', () => swap(index))
+    listen(button, 'pointerenter', (event) => {
+      if (event.pointerType !== 'mouse') return
+      swap(index)
+    })
+  })
+
+  /* Arrow keys walk the rail the way a reader walks a contents list. The rail
+     sits beside the story, so it is looked up from the document, not the
+     story article. */
+  listen(document.querySelector('[data-jrn-front-list]'), 'keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    const order = buttons.map((button) => Number(button.dataset.jrnFront))
+    if (!order.length) return
+    event.preventDefault()
+    const at = Math.max(0, order.indexOf(activeIndex))
+    const next = event.key === 'Home'
+      ? order[0]
+      : event.key === 'End'
+        ? order[order.length - 1]
+        : order[(at + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length]
+    swap(next)
+    buttons.find((button) => Number(button.dataset.jrnFront) === next)?.focus()
+  })
+
+  cleanups.push(() => {
+    window.clearTimeout(swapTimer)
+    copyAnim?.cancel()
+    figAnim?.cancel()
+  })
+}
+
+/* The masthead carries the same live service signal the contact page runs —
+   the journal is written by a working restaurant, so the paper says so. */
+function initFrontLive(cleanups) {
+  const chip = document.querySelector('[data-jrn-live]')
+  const text = document.querySelector('[data-jrn-live-text]')
+  if (!chip || !text) return
+
+  const paint = () => {
+    const service = getServiceStatus()
+    chip.dataset.state = service.open ? 'open' : 'closed'
+    text.textContent = `${service.label} · ${service.short}`
+  }
+
+  paint()
+  const timer = window.setInterval(paint, 30_000)
+  const onVisible = () => {
+    if (!document.hidden) paint()
+  }
+  document.addEventListener('visibilitychange', onVisible)
+  cleanups.push(() => {
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisible)
+  })
 }
 
 /* -------------------------------------------------------------------------
