@@ -1125,6 +1125,26 @@ function blog() {
   const totalWords = issue.reduce((total, post) => total + post.words, 0)
   const latest = issue[0]?.date || 'October 2026'
 
+  /* The masthead dateline: the season the newest dispatch was filed in,
+     read out of the printed date rather than the clock, so the cover always
+     agrees with the issue it carries. */
+  const MONTH_SEASON = {
+    December: 'Winter', January: 'Winter', February: 'Winter',
+    March: 'Spring', April: 'Spring', May: 'Spring',
+    June: 'Summer', July: 'Summer', August: 'Summer',
+    September: 'Autumn', October: 'Autumn', November: 'Autumn',
+  }
+  const month = latest.match(/(January|February|March|April|May|June|July|August|September|October|November|December)/)?.[1]
+  const year = latest.match(/\d{4}/)?.[0] || String(new Date().getFullYear())
+  const issueLine = `${month ? `${MONTH_SEASON[month]} ` : ''}${year}`
+
+  const bylineSpans = (post) => [
+    post.author || 'The Flavoro Journal',
+    post.role,
+    post.date,
+    post.readTime,
+  ].filter(Boolean).map((part) => `<span>${part}</span>`).join('')
+
   /* One row of the index: the volume, the writing, the extent. Everything is
      in the link, so a screen reader reads a whole dispatch as one name. */
   const shelfRow = (post, index) => `
@@ -1176,54 +1196,83 @@ function blog() {
 
   return `${header('Blog')}
   <main id="main-content" class="jrn">
-    <!-- The cover: the newest dispatch, given a full page -->
-    <section class="jrn-cover" aria-labelledby="jrn-title">
-      <div class="jrn-cover-media" aria-hidden="true">
-        <img src="${lead.image}" alt="" data-jrn-drift>
-      </div>
-      <div class="jrn-cover-inner">
-        <p class="jrn-cover-kicker">
-          <span>The Flavoro Journal</span>
+    <!-- The front page: a broadsheet masthead, the lead story, and a working
+         issue rail — hover previews a dispatch, click pins it to the front. -->
+    <section class="jrn-front" aria-label="The Flavoro Journal — front page">
+      <header class="jrn-masthead">
+        <div class="jrn-mast-top">
+          <span class="jrn-mast-live" data-jrn-live data-state="idle">
+            <span class="jrn-mast-live-dot" aria-hidden="true"></span>
+            <span data-jrn-live-text>Checking the house…</span>
+          </span>
+          <span class="jrn-mast-issue">Issue ${String(issue.length).padStart(2, '0')} · ${issueLine} · Hayes Valley, San Francisco</span>
+        </div>
+        <h1 class="jrn-mast-name">The Flavoro <em>Journal.</em></h1>
+        <p class="jrn-mast-strap">Dispatches from the kitchen, the cellar and the dining room.</p>
+        <p class="jrn-mast-meta">
+          <span>${String(issue.length).padStart(2, '0')} dispatches</span>
           <span class="jrn-dot" aria-hidden="true">·</span>
-          <span>Issue ${String(issue.length).padStart(2, '0')}</span>
+          <span>${totalMinutes} minutes</span>
           <span class="jrn-dot" aria-hidden="true">·</span>
-          <span>Filed from Hayes Valley</span>
+          <span>${(totalWords / 1000).toFixed(1)}k words</span>
+          <span class="jrn-dot" aria-hidden="true">·</span>
+          <span>Filed ${latest.replace(/,\s*\d{4}$/, '')}</span>
         </p>
+      </header>
 
-        <div class="jrn-cover-grid">
-          <div class="jrn-cover-lead">
-            <p class="jrn-cover-eyebrow">
-              <span class="jrn-cover-flag">New</span>
-              ${lead.category}${lead.volume ? ` <span class="jrn-dot" aria-hidden="true">·</span> Volume ${lead.volume}` : ''}
+      <div class="jrn-front-grid">
+        <article class="jrn-front-story" data-jrn-front-story data-jrn-front-active="0" aria-labelledby="jrn-front-title">
+          <figure class="jrn-front-figure" data-jrn-front-figure>
+            <span class="jrn-front-frame">
+              <img src="${lead.image}" alt="" data-jrn-drift data-eager decoding="async">
+            </span>
+            <figcaption class="jrn-front-caption" data-jrn-front-caption>${lead.caption}</figcaption>
+          </figure>
+          <div class="jrn-front-copy" data-jrn-front-copy>
+            <p class="jrn-front-kicker">
+              <span class="jrn-front-flag" data-jrn-front-flag>Latest dispatch</span>
+              <span data-jrn-front-kicker-meta>${[lead.category, lead.volume ? `Volume ${lead.volume}` : ''].filter(Boolean).join(' · ')}</span>
             </p>
-            <h1 class="jrn-cover-title" id="jrn-title">${lead.title}</h1>
-            ${(lead.dek || lead.subtitle || lead.standfirst) ? `<p class="jrn-cover-dek">${lead.dek || lead.subtitle || lead.standfirst}</p>` : ''}
-            <div class="jrn-cover-foot">
-              <a class="jrn-cover-cta" href="${lead.url}">
+            <h2 class="jrn-front-headline" id="jrn-front-title" data-jrn-front-headline>${lead.title}</h2>
+            <p class="jrn-front-dek" data-jrn-front-dek ${(lead.dek || lead.subtitle) ? '' : 'hidden'}>${lead.dek || lead.subtitle || ''}</p>
+            <div class="jrn-front-foot">
+              <a class="jrn-front-cta" data-jrn-front-cta href="${lead.url}">
                 <span>Read the dispatch</span>
-                <span class="jrn-cover-cta-ico" aria-hidden="true">↗</span>
+                <span class="jrn-front-cta-ico" aria-hidden="true">↗</span>
               </a>
-              <p class="jrn-cover-byline">
-                <span>${lead.author || 'The Flavoro Journal'}</span>
-                ${lead.role ? `<span>${lead.role}</span>` : ''}
-                <span>${lead.date}</span>
-                <span>${lead.readTime}</span>
-              </p>
+              <p class="jrn-front-byline" data-jrn-front-byline>${bylineSpans(lead)}</p>
             </div>
           </div>
+          <p class="jrn-sr" data-jrn-front-status aria-live="polite"></p>
+        </article>
 
-          <aside class="jrn-cover-aside" aria-label="About this issue">
-            <p class="jrn-cover-note">${wordCount(issue.length)} long-form dispatches from the kitchen, the cellar and the dining room. No listicles, no recipes you will never cook — just the long way round a subject, written by the people who were there.</p>
-            <dl class="jrn-cover-stats">
-              <div><dt>Dispatches</dt><dd>${String(issue.length).padStart(2, '0')}</dd></div>
-              <div><dt>Reading</dt><dd>${totalMinutes}<small>min</small></dd></div>
-              <div><dt>Writing</dt><dd>${(totalWords / 1000).toFixed(1)}<small>k words</small></dd></div>
-              <div><dt>Last filed</dt><dd>${latest.replace(/,\s*\d{4}$/, '')}</dd></div>
-            </dl>
-          </aside>
-        </div>
+        <nav class="jrn-front-rail" aria-label="In this issue">
+          <header class="jrn-front-rail-head">
+            <span>In this issue</span>
+            <span>${String(issue.length).padStart(2, '0')} dispatches</span>
+          </header>
+          <ol class="jrn-front-list" data-jrn-front-list>
+            ${issue.map((post) => `
+            <li>
+              <button type="button" class="jrn-front-item${post.index === 0 ? ' is-active' : ''}" data-jrn-front="${post.index}" aria-pressed="${post.index === 0 ? 'true' : 'false'}">
+                <span class="jrn-front-item-no" aria-hidden="true">${post.volume || String(post.index + 1).padStart(2, '0')}</span>
+                <span class="jrn-front-item-main">
+                  <span class="jrn-front-item-cat">${post.category}</span>
+                  <span class="jrn-front-item-title">${post.title}</span>
+                </span>
+                <span class="jrn-front-item-side">
+                  <span class="jrn-front-item-meta">${post.minutes} min</span>
+                  <span class="jrn-front-item-state">Front page</span>
+                </span>
+              </button>
+            </li>`).join('')}
+          </ol>
+          <footer class="jrn-front-rail-foot">
+            <p>${wordCount(issue.length)} long-form dispatches. No listicles, no recipes you will never cook — just the long way round a subject, written by the people who were there.</p>
+            <a class="jrn-front-rail-link" href="#jrn-index-title">Read the contents page <span aria-hidden="true">↓</span></a>
+          </footer>
+        </nav>
       </div>
-      ${lead.caption ? `<p class="jrn-cover-caption">${lead.caption}</p>` : ''}
     </section>
 
     <!-- 01 · the index: every dispatch, with the shape of the writing visible -->
