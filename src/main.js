@@ -14,7 +14,7 @@ import { initEndlessCorridor } from './components/ui/endless.js'
 import { initGallerySections } from './components/ui/gallery-sections.js'
 import { initTeamLanyardRail } from './components/ui/team-lanyard-rail.js'
 import { initMarqueeAlongSvgPath } from './components/ui/marquee-along-svg-path.js'
-import { initRoadMapGallery } from './components/ui/road-map-gallery.js'
+import { initMetroMapGallery } from './components/ui/metro-map-gallery.js'
 import { initLiquidGlassButtons } from './components/ui/liquid-glass.js'
 import { initHearthAmbienceUI } from './components/hearth-ambience.js'
 import { articleSchema, breadcrumbSchema, restaurantSchema } from './components/site-meta.js'
@@ -340,7 +340,7 @@ function initialize() {
   } else if (page === 'contact' || page === 'visit') {
     import('./editorial-features.js').then(({ initEditorialFeatures }) => initEditorialFeatures())
     import('./contact-page.js').then(({ initContactPage }) => { teardownContact = initContactPage() })
-    teardownMaps = initRoadMapGallery()
+    teardownMaps = initMetroMapGallery()
   } else if (page === 'about') {
     import('./editorial-features.js').then(({ initEditorialFeatures }) => initEditorialFeatures())
     initTeamLanyardRail()

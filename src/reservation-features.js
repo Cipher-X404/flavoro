@@ -106,9 +106,30 @@ function emptyDraft() {
   }
 }
 
+/** Active document-level listener for the room-atlas ⇄ wizard sync (see init). */
+let zoneChangedListener = null
+
 function initReservationFeatures() {
   const root = document.querySelector('#reservation-wizard-root')
   if (!root) return
+
+  /* “Your setting” room atlas ⇄ booking wizard: the CTA on each room card
+     pre-selects that room in the wizard, and any zone change made inside the
+     wizard (this module dispatches `rsv:zone-changed` from `setZone`) is
+     mirrored back onto the cards so the two never disagree. The document
+     listener is swapped out if the module is re-initialised (HMR), so it can
+     never fire twice. */
+  const atlasCards = [...document.querySelectorAll('.atlas-card[data-atlas-zone]')]
+  const syncAtlasChosen = (zoneId) => {
+    if (!atlasCards.length) return
+    atlasCards.forEach((card) => card.classList.toggle('is-chosen', card.dataset.atlasZone === zoneId))
+  }
+  atlasCards.forEach((card) => {
+    card.querySelector('[data-select-zone]')?.addEventListener('click', () => syncAtlasChosen(card.dataset.atlasZone))
+  })
+  if (zoneChangedListener) document.removeEventListener('rsv:zone-changed', zoneChangedListener)
+  zoneChangedListener = (event) => syncAtlasChosen(event.detail)
+  document.addEventListener('rsv:zone-changed', zoneChangedListener)
 
   const lookupRoot = document.querySelector('#reservation-lookup-root')
   const identity = getSessionIdentity()
@@ -245,6 +266,7 @@ function initReservationFeatures() {
     if (state.draft.partySize < zone.minPartySize || state.draft.partySize > zone.maxPartySize) {
       state.error = `${zone.name} seats ${zone.minPartySize}–${zone.maxPartySize} guests. Choose a different party size or room.`
       renderAll()
+      document.dispatchEvent(new CustomEvent('rsv:zone-changed', { detail: state.draft.zoneId }))
       return
     }
     state.draft.zoneId = zoneId
@@ -258,6 +280,7 @@ function initReservationFeatures() {
     }
     state.error = ''
     renderAll()
+    document.dispatchEvent(new CustomEvent('rsv:zone-changed', { detail: state.draft.zoneId }))
   }
 
   function changeItemQty(menuItemId, delta) {

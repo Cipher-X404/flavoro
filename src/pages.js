@@ -3,7 +3,7 @@ import { articles, JOURNAL_ORDER, JOURNAL_SECTIONS } from './data/journal.js'
 import { getPublishedPosts } from './data/journal-store.js'
 import { renderEndlessSection } from './components/ui/endless.js'
 import { renderGallerySections } from './components/ui/gallery-sections.js'
-import { renderRoadMapGallery } from './components/ui/road-map-gallery.js'
+import { renderMetroMapGallery } from './components/ui/metro-map-gallery.js'
 import { renderTeamLanyardRail } from './components/ui/team-lanyard-rail.js'
 import { renderMarqueeAlongSvgPath } from './components/ui/marquee-along-svg-path.js'
 
@@ -934,72 +934,150 @@ function reservations() {
    </div>
  </section>
 
- <!-- SECTION: Table Seating Settings (Reservations) -->
- <section id="seating" class="seating-section section-pad"><div class="container">
-   ${sectionHead('Your setting', 'Atmospheres around <em>the hearth.</em>', 'Four distinct dining environments shaped by live-oak fire, acoustic walnut, and open-air garden breeze. Choose your table atmosphere below.')}
-   <div class="seating-grid">
-     <article class="space-card setting-card setting-card--main reveal-card">
-       <div class="space-image"><img src="${img.interior}" alt="Main Dining Room"><span class="setting-index" aria-hidden="true">01 / 04</span><span class="space-tag">Atmospheric Salon</span></div>
-       <div class="space-body">
-         <h3>Main Dining Room</h3>
-         <p>Curved acoustic booths, low conversational glow, and warm walnut tables. Ideal for couples and unhurried shared dinners.</p>
-         <ul class="space-perks">
-           <li><i data-lucide="users"></i> 1 to 6 guests</li>
-           <li><i data-lucide="disc"></i> Ambient vinyl</li>
-           <li><i data-lucide="sparkles"></i> Unhurried dining</li>
+ <!-- SECTION: Table Seating Settings — the room atlas (Reservations) -->
+ <section id="seating" class="seating-section seating-section--atlas section-pad"><div class="container">
+   <div class="atlas-head">
+     <div class="section-head reveal">
+       <span class="eyebrow">Your setting</span>
+       <h2>Atmospheres around <em>the hearth.</em></h2>
+       <p>Four distinct dining environments shaped by live-oak fire, acoustic walnut, and open-air garden breeze. Choose your room below — it will be waiting for you in the booking.</p>
+     </div>
+     <div class="atlas-head-side reveal">
+       <p class="atlas-side-note"><i data-lucide="mouse-pointer-click"></i><span>Selecting a room pre-fills the reservation form above. Party-size limits still apply and can be changed any time before you confirm.</span></p>
+       <span class="atlas-side-count">04 rooms · one hearth</span>
+     </div>
+   </div>
+   <div class="atlas-grid">
+     <article class="atlas-card atlas-card--main reveal-card" data-atlas-zone="main">
+       <div class="atlas-figure">
+         <img src="${img.interior}" alt="Main Dining Room" loading="lazy" decoding="async">
+         <span class="atlas-figure-scrim" aria-hidden="true"></span>
+         <span class="atlas-tag"><i data-lucide="armchair"></i> Atmospheric Salon</span>
+         <span class="atlas-chosen-flag"><i data-lucide="check"></i> In your booking</span>
+         <span class="atlas-index" aria-hidden="true">01</span>
+       </div>
+       <div class="atlas-body">
+         <div class="atlas-intro">
+           <h3>Main Dining Room</h3>
+           <p>Curved acoustic booths, low conversational glow, and warm walnut tables. Ideal for couples and unhurried shared dinners.</p>
+         </div>
+         <ul class="atlas-perks">
+           <li><i data-lucide="users"></i><span>1 to 6 guests</span></li>
+           <li><i data-lucide="disc"></i><span>Ambient vinyl</span></li>
+           <li><i data-lucide="sparkles"></i><span>Unhurried dining</span></li>
          </ul>
-         <button type="button" class="button button-dark setting-select-btn" data-select-zone="main">
-           <span>Select Dining Room</span>
-           <i data-lucide="arrow-right"></i>
-         </button>
+         <div class="atlas-foot">
+           <span class="atlas-meter" role="img" aria-label="Seats 1 to 6 guests">
+             <span class="atlas-meter-label">Seats 1–6</span>
+             <span class="atlas-meter-dots" aria-hidden="true">
+               <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+             </span>
+           </span>
+           <button type="button" class="atlas-cta" data-select-zone="main">
+             <span class="atlas-cta-label">Select Dining Room</span>
+             <span class="atlas-cta-chosen">Added to booking</span>
+             <span class="atlas-cta-icon" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+           </button>
+         </div>
        </div>
      </article>
-     <article class="space-card setting-card setting-card--hearth reveal-card">
-       <div class="space-image"><img src="${img.hero}" alt="Fire Hearth Counter"><span class="setting-index" aria-hidden="true">02 / 04</span><span class="space-tag">Live Fire & Pass</span></div>
-       <div class="space-body">
-         <h3>Fire Hearth Counter</h3>
-         <p>High-top walnut stools facing the 700° wood-fired pass. Experience every sear, ember, and direct chef plating interaction.</p>
-         <ul class="space-perks">
-           <li><i data-lucide="flame"></i> 1 to 4 guests</li>
-           <li><i data-lucide="eye"></i> Direct pass view</li>
-           <li><i data-lucide="award"></i> Kitchen interaction</li>
+     <article class="atlas-card atlas-card--hearth reveal-card" data-atlas-zone="hearth">
+       <div class="atlas-figure">
+         <img src="${img.hero}" alt="Fire Hearth Counter" loading="lazy" decoding="async">
+         <span class="atlas-figure-scrim" aria-hidden="true"></span>
+         <span class="atlas-tag"><i data-lucide="flame"></i> Live Fire &amp; Pass</span>
+         <span class="atlas-chosen-flag"><i data-lucide="check"></i> In your booking</span>
+         <span class="atlas-index" aria-hidden="true">02</span>
+       </div>
+       <div class="atlas-body">
+         <div class="atlas-intro">
+           <h3>Fire Hearth Counter</h3>
+           <p>High-top walnut stools facing the 700° wood-fired pass. Experience every sear, ember, and direct chef plating interaction.</p>
+         </div>
+         <ul class="atlas-perks">
+           <li><i data-lucide="flame"></i><span>1 to 4 guests</span></li>
+           <li><i data-lucide="eye"></i><span>Direct pass view</span></li>
+           <li><i data-lucide="award"></i><span>Kitchen interaction</span></li>
          </ul>
-         <button type="button" class="button button-dark setting-select-btn" data-select-zone="hearth">
-           <span>Select Hearth Counter</span>
-           <i data-lucide="arrow-right"></i>
-         </button>
+         <div class="atlas-foot">
+           <span class="atlas-meter" role="img" aria-label="Seats 1 to 4 guests">
+             <span class="atlas-meter-label">Seats 1–4</span>
+             <span class="atlas-meter-dots" aria-hidden="true">
+               <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i>
+             </span>
+           </span>
+           <button type="button" class="atlas-cta" data-select-zone="hearth">
+             <span class="atlas-cta-label">Select Hearth Counter</span>
+             <span class="atlas-cta-chosen">Added to booking</span>
+             <span class="atlas-cta-icon" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+           </button>
+         </div>
        </div>
      </article>
-     <article class="space-card setting-card setting-card--terrace reveal-card">
-       <div class="space-image"><img src="${img.salad}" alt="Garden Terrace"><span class="setting-index" aria-hidden="true">03 / 04</span><span class="space-tag">Sheltered Open Air</span></div>
-       <div class="space-body">
-         <h3>Garden Terrace</h3>
-         <p>Sheltered leafy pergola with overhead radiant heating and glowing amber lanterns. Fresh Pacific breeze in all seasons.</p>
-         <ul class="space-perks">
-           <li><i data-lucide="leaf"></i> 2 to 8 guests</li>
-           <li><i data-lucide="sun"></i> Heated pergola</li>
-           <li><i data-lucide="glass-water"></i> Botanical drinks</li>
+     <article class="atlas-card atlas-card--terrace reveal-card" data-atlas-zone="terrace">
+       <div class="atlas-figure">
+         <img src="${img.salad}" alt="Garden Terrace" loading="lazy" decoding="async">
+         <span class="atlas-figure-scrim" aria-hidden="true"></span>
+         <span class="atlas-tag"><i data-lucide="leaf"></i> Sheltered Open Air</span>
+         <span class="atlas-chosen-flag"><i data-lucide="check"></i> In your booking</span>
+         <span class="atlas-index" aria-hidden="true">03</span>
+       </div>
+       <div class="atlas-body">
+         <div class="atlas-intro">
+           <h3>Garden Terrace</h3>
+           <p>Sheltered leafy pergola with overhead radiant heating and glowing amber lanterns. Fresh Pacific breeze in all seasons.</p>
+         </div>
+         <ul class="atlas-perks">
+           <li><i data-lucide="leaf"></i><span>2 to 8 guests</span></li>
+           <li><i data-lucide="sun"></i><span>Heated pergola</span></li>
+           <li><i data-lucide="glass-water"></i><span>Botanical drinks</span></li>
          </ul>
-         <button type="button" class="button button-dark setting-select-btn" data-select-zone="terrace">
-           <span>Select Garden Terrace</span>
-           <i data-lucide="arrow-right"></i>
-         </button>
+         <div class="atlas-foot">
+           <span class="atlas-meter" role="img" aria-label="Seats 2 to 8 guests">
+             <span class="atlas-meter-label">Seats 2–8</span>
+             <span class="atlas-meter-dots" aria-hidden="true">
+               <i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+             </span>
+           </span>
+           <button type="button" class="atlas-cta" data-select-zone="terrace">
+             <span class="atlas-cta-label">Select Garden Terrace</span>
+             <span class="atlas-cta-chosen">Added to booking</span>
+             <span class="atlas-cta-icon" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+           </button>
+         </div>
        </div>
      </article>
-     <article class="space-card setting-card setting-card--private reveal-card">
-       <div class="space-image"><img src="${img.private}" alt="Private Alcove"><span class="setting-index" aria-hidden="true">04 / 04</span><span class="space-tag">Secluded Chamber</span></div>
-       <div class="space-body">
-         <h3>Private Alcove</h3>
-         <p>Tucked-away sanctuary framed by acoustic brass-lined wood screens. Complete privacy with dedicated cellar sommelier service.</p>
-         <ul class="space-perks">
-           <li><i data-lucide="wine"></i> 6 to 8 guests</li>
-           <li><i data-lucide="shield-check"></i> Acoustic privacy</li>
-           <li><i data-lucide="utensils"></i> Feasting menus</li>
+     <article class="atlas-card atlas-card--private reveal-card" data-atlas-zone="private">
+       <div class="atlas-figure">
+         <img src="${img.private}" alt="Private Alcove" loading="lazy" decoding="async">
+         <span class="atlas-figure-scrim" aria-hidden="true"></span>
+         <span class="atlas-tag"><i data-lucide="wine"></i> Secluded Chamber</span>
+         <span class="atlas-chosen-flag"><i data-lucide="check"></i> In your booking</span>
+         <span class="atlas-index" aria-hidden="true">04</span>
+       </div>
+       <div class="atlas-body">
+         <div class="atlas-intro">
+           <h3>Private Alcove</h3>
+           <p>Tucked-away sanctuary framed by acoustic brass-lined wood screens. Complete privacy with dedicated cellar sommelier service.</p>
+         </div>
+         <ul class="atlas-perks">
+           <li><i data-lucide="wine"></i><span>6 to 8 guests</span></li>
+           <li><i data-lucide="shield-check"></i><span>Acoustic privacy</span></li>
+           <li><i data-lucide="utensils"></i><span>Feasting menus</span></li>
          </ul>
-         <button type="button" class="button button-dark setting-select-btn" data-select-zone="private">
-           <span>Select Private Alcove</span>
-           <i data-lucide="arrow-right"></i>
-         </button>
+         <div class="atlas-foot">
+           <span class="atlas-meter" role="img" aria-label="Seats 6 to 8 guests">
+             <span class="atlas-meter-label">Seats 6–8</span>
+             <span class="atlas-meter-dots" aria-hidden="true">
+               <i></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i>
+             </span>
+           </span>
+           <button type="button" class="atlas-cta" data-select-zone="private">
+             <span class="atlas-cta-label">Select Private Alcove</span>
+             <span class="atlas-cta-chosen">Added to booking</span>
+             <span class="atlas-cta-icon" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+           </button>
+         </div>
        </div>
      </article>
    </div>
@@ -1301,7 +1379,7 @@ function contact() {
       </header>
 
       <div class="ct-arrive-grid ct-arrive-grid--map">
-        ${renderRoadMapGallery()}
+        ${renderMetroMapGallery()}
       </div>
 
       <ul class="ct-chips">
