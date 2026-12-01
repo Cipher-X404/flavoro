@@ -139,6 +139,30 @@ export function saveInquiry(input = {}) {
 }
 
 /* -------------------------------------------------------------------------
+   Concierge workflow (admin): mark a request answered, then closed.
+   ------------------------------------------------------------------------- */
+
+export function setInquiryStatus(reference, status, { note = '' } = {}) {
+  if (!INQUIRY_STATUS[status]) {
+    throw new Error('Choose a valid status: new, answered or closed.')
+  }
+  const all = listInquiries()
+  const index = all.findIndex((item) => item.reference === reference)
+  if (index < 0) throw new Error(`No inquiry with reference ${reference}.`)
+
+  const record = {
+    ...all[index],
+    status,
+    statusNote: safeText(note, 300),
+    answeredAt: status === 'new' ? all[index].answeredAt : nowISO(),
+    updatedAt: nowISO(),
+  }
+  writeJSON(INQUIRY_KEY, all.map((item, i) => (i === index ? record : item)))
+  emitChange('inquiries', { reference, status })
+  return record
+}
+
+/* -------------------------------------------------------------------------
    Dispatch subscription (the journal letter)
    ------------------------------------------------------------------------- */
 
