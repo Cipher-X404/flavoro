@@ -14815,43 +14815,15 @@ body[data-page^="journal-"] { background: var(--jn-paper); }
   border-bottom: 1px solid var(--jn-line);
 }
 
-/* The journal opens on paper, not on a dark plate, so the fixed header reads
-   ink-on-paper here. Scrolling keeps it paper — the menu-jump bar already
-   does exactly this on the menu page. */
+
+
+/* Blog page: the background is light paper so the transparent navbar's white
+   text would collide. Lock the header to the same dark style it uses when
+   scrolled, from the very first pixel. */
 body[data-page="blog"] .site-header {
-  color: var(--jn-ink);
-  background: rgba(246, 239, 226, 0.86);
-  border-bottom-color: var(--jn-line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: none;
-}
-body[data-page="blog"] .site-header.is-scrolled {
-  background: rgba(246, 239, 226, 0.95);
-  border-bottom-color: var(--jn-line-2);
-  box-shadow: 0 12px 40px rgba(32, 20, 8, 0.08);
-}
-body[data-page="blog"] .site-header .user-link,
-body[data-page="blog"] .site-header .menu-toggle {
-  color: var(--jn-ink);
-  border-color: rgba(16, 12, 8, 0.32);
-}
-body[data-page="blog"] .site-header .user-link:hover,
-body[data-page="blog"] .site-header .menu-toggle:hover {
-  color: #fff;
-}
-body[data-page="blog"] .site-header .nav-link.is-active { color: var(--jn-ember-ink); }
-/* The glass effect inlines `background: transparent !important` on both the
-   button and its lens layer, so no stylesheet rule can fill them. The specular
-   *overlay* plane carries no inline background, and it sits behind the label —
-   painting it gives the pill its ink fill on paper while the lens, glow and
-   proximity physics keep working. */
-body[data-page="blog"] .site-header .header-cta .liquid-glass-overlay {
-  background: var(--jn-ink);
-}
-body[data-page="blog"] .site-header .header-cta:hover .liquid-glass-overlay,
-body[data-page="blog"] .site-header .header-cta:focus-visible .liquid-glass-overlay {
-  background: var(--jn-ember);
+  background: rgba(13, 11, 9, 0.94);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
 }
 
 /* --- the masthead --------------------------------------------------------- */
