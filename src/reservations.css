@@ -32,7 +32,10 @@
 
 .rsv-progress-item {
   flex: 1 1 0;
-  min-width: 104px;
+  /* Steps grow evenly when there is room; when the panel column is too
+     narrow for six labelled steps the items hold their label width and the
+     strip scrolls (overflow-x below) instead of clipping a label. */
+  min-width: max-content;
 }
 
 .rsv-progress-btn {
@@ -2022,6 +2025,14 @@ body.rsv-modal-open {
   .rsv-party-row {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  /* Six steps share one row down to ~960px: without the tighter metrics the
+     longest labels overflow their evenly-split buttons. */
+  .rsv-progress-btn {
+    gap: 6px;
+    padding: 9px 7px;
+    letter-spacing: .02em;
+  }
 }
 
 @media (max-width: 960px) {
@@ -2048,6 +2059,18 @@ body.rsv-modal-open {
   .rsv-lookup-form .rsv-btn {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+
+  /* Below 960px six labels can no longer share one row without shrinking a
+     button below its text — the strip collapses to numbered steps, exactly
+     like the ≤720px treatment. */
+  .rsv-progress-label {
+    display: none;
+  }
+
+  .rsv-progress-btn {
+    justify-content: center;
+    padding: 9px 8px;
   }
 }
 
