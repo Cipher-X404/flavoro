@@ -170,3 +170,14 @@ export function subscribeToDispatch(email) {
   emitChange('dispatch', { email: normalised })
   return { already: false, record }
 }
+
+/** Remove an address from the dispatch letter. Returns true when a row went. */
+export function unsubscribeFromDispatch(email) {
+  const normalised = String(email ?? '').trim().toLowerCase()
+  const before = listDispatchSubscribers()
+  const remaining = before.filter((item) => item.email !== normalised)
+  if (remaining.length === before.length) return false
+  writeJSON(DISPATCH_KEY, remaining)
+  emitChange('dispatch', { email: normalised })
+  return true
+}
