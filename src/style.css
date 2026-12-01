@@ -4893,11 +4893,19 @@ html{overflow-x:clip}
 }
 .tasting-row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: auto;
 }
 .tasting-row-actions .button {
-  flex: 1;
+  flex: 0 1 auto;
+  /* Labels never compress: a button sizes to its label and the row wraps to
+     a second line instead of squeezing text into a clipped sliver. */
+  min-width: max-content;
+}
+.tasting-row-actions .carte-view-btn {
+  flex: 0 1 auto;
+  min-width: max-content;
 }
 
 /* ==========================================================================
@@ -6390,7 +6398,7 @@ p, blockquote {
   .menu-row-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .menu-row-actions>*{justify-content:center;min-width:0;min-height:42px;text-align:center;line-height:1.2;padding:8px;font-size:10px}
   .menu-row-actions>*:first-child{grid-column:1/-1}.menu-row-actions svg{flex:none}
-  .tasting-row-actions{flex-wrap:wrap}.tasting-row-actions .button{flex:1 1 180px}
+  .tasting-row-actions{flex-direction:column;align-items:stretch}.tasting-row-actions .button{flex:none;width:100%}
   .kitchen-order-row{padding:17px}.order-row-main{min-width:0}.order-row-station-col{flex-direction:row;flex-wrap:wrap;align-items:center}.order-row-heading{gap:8px}.order-dish-title{line-height:1.1}.order-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.order-row-actions button{min-width:0;line-height:1.25}
   .filter-group{max-width:100%}.kitchen-command-box{min-width:0}.search-bar-wrap input{min-width:0}
 }
@@ -9925,14 +9933,16 @@ body[data-page="checkout"] .site-header{background:rgba(20,16,12,.96);border-col
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: clamp(78px, 8vw, 108px) 0 clamp(38px, 4.5vw, 58px);
+  /* The sheet is pinned for its whole scrub, so its chrome must fit the
+     viewport height, not the width — svh keeps short screens in control. */
+  padding: clamp(72px, 9svh, 104px) 0 clamp(32px, 5svh, 56px);
 }
 .flg-reel-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: clamp(26px, 3vw, 44px);
+  margin-bottom: clamp(20px, 3vh, 40px);
 }
 .flg-reel-progress-wrap {
   min-width: 180px;
@@ -9978,10 +9988,10 @@ body[data-page="checkout"] .site-header{background:rgba(20,16,12,.96);border-col
   flex-direction: column;
 }
 .flg-reel-plate--bottom {
-  margin-top: clamp(28px, 4vw, 60px);
+  margin-top: clamp(24px, 3.4svh, 48px);
 }
 .flg-reel-plate--center {
-  margin-top: clamp(14px, 2vw, 28px);
+  margin-top: clamp(12px, 1.8svh, 24px);
 }
 .flg-reel-plate-meta {
   display: flex;
@@ -10010,6 +10020,12 @@ body[data-page="checkout"] .site-header{background:rgba(20,16,12,.96);border-col
 .flg-reel-media img {
   width: 100%;
   aspect-ratio: 4 / 5;
+  /* The pinned sheet must never grow past the viewport while the scroll is
+     locked, or the bottom cards get their captions swallowed. The ratio is
+     the preferred size; this cap is the hard promise — object-fit crops the
+     difference, so every plate stays fully inside the pin. The clamp covers
+     the chrome around the image: header, plate meta, copy and padding. */
+  max-height: calc(100svh - clamp(430px, 52svh, 480px));
   object-fit: cover;
   display: block;
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
@@ -15355,6 +15371,7 @@ body[data-page="blog"] .site-header {
   font: 600 clamp(22px, 2.6vw, 38px)/1 var(--jn-serif);
   letter-spacing: -0.03em;
   color: var(--jn-ink);
+  white-space: nowrap;
   transition: color 0.3s ease;
 }
 .jrn-strand-count {
@@ -15365,11 +15382,27 @@ body[data-page="blog"] .site-header {
 }
 .jrn-strand-sign {
   justify-self: end;
-  font: 300 22px/1 var(--jn-sans);
+  /* Fixed 28px square that centres the glyph. The glyph itself lives on
+     ::after and is the only thing that rotates: a rotated 28px box (or text
+     node) has a 40px transformed bounding box, which pushed the toggle's
+     scrollable overflow ~6px past its container and clipped the count. */
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 0;
   color: var(--jn-ember-ink);
+}
+.jrn-strand-sign::after {
+  content: '+';
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  font: 300 20px/1 var(--jn-sans);
   transition: transform 0.4s ease;
 }
-.jrn-strand-toggle[aria-expanded="true"] .jrn-strand-sign { transform: rotate(45deg); }
+.jrn-strand-toggle[aria-expanded="true"] .jrn-strand-sign::after { transform: rotate(45deg); }
 .jrn-strand-toggle:hover .jrn-strand-label { color: var(--jn-ember-ink); }
 .jrn-strand-toggle:focus-visible { outline: 2px solid var(--jn-ember); outline-offset: 4px; }
 
@@ -15655,7 +15688,7 @@ body[data-page="blog"] .site-header {
   .jrn-strand-item { grid-template-columns: 68px minmax(0, 1fr); }
   .jrn-strand-thumb { width: 68px; height: 52px; }
   .jrn-strand-time { display: none; }
-  .jrn-strand-toggle { grid-template-columns: minmax(0, 1fr) 24px; }
+  .jrn-strand-toggle { grid-template-columns: minmax(0, 1fr) 28px; }
   .jrn-strand-count { display: none; }
   .jrn-filter-btn { min-height: 38px; padding: 9px 12px; }
   .jrn-form-field { flex-wrap: wrap; border-radius: 22px; padding: 12px 14px; }
@@ -17639,4 +17672,48 @@ body[data-page="notFound"] .site-header:not(.is-scrolled) .dropdown a { color: #
   .mmap-dialog { align-items: flex-end; padding: 12px; }
   .mmap-dialog-panel { max-height: calc(100svh - 24px); overflow-y: auto; }
   .mmap-dialog-figure { aspect-ratio: 16 / 10; }
+}
+
+
+/* ==========================================================================
+   ONE-LINE BUTTON GUARANTEE
+   Action buttons, pills, chips and CTAs never break their label onto a second
+   line — at any viewport. The audit measures rendered text lines with Range
+   boxes; these rules are the standing guarantee behind it. Long labels are
+   handled where they occur (responsive size/padding), never by wrapping.
+   ========================================================================== */
+
+.button,
+.fla-btn,
+.ct-pill,
+.atlas-cta,
+.rsv-btn,
+.jrn-filter-btn,
+.jrn-form-submit,
+.art-share-btn,
+.mmap-dialog-btn,
+.carte-quick-order-btn,
+.carte-view-btn,
+.apple-action-btn,
+.studio-auth-submit,
+.ios-chip-btn,
+.menu-toggle,
+.site-header .header-cta,
+.jrn-strand-toggle,
+.rsv-progress-btn {
+  white-space: nowrap;
+}
+/* Labels sit inside flex/grid buttons that may still shrink them; the icons
+   are locked so the glyph never forces the text to wrap around it. */
+.button svg,
+.fla-btn svg,
+.ct-pill svg,
+.atlas-cta svg,
+.rsv-btn svg,
+.jrn-form-submit svg,
+.art-share-btn svg,
+.carte-quick-order-btn svg,
+.apple-action-btn svg,
+.menu-toggle svg {
+  flex-shrink: 0;
 }
