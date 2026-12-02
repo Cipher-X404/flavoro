@@ -283,7 +283,7 @@ Manual workflow checklist:
 - [ ] Cancel or modify from the dashboard; open the bell drawer for in-app updates.
 
 **Admin**
-- [ ] Open `/pages/admin-login.html` (or `admin-dashboard.html?preview=true`).
+- [ ] Open `/pages/admin-login.html` and sign in with a local administrator account.
 - [ ] Admin → Reservations shows the new booking with guest type and reference.
 - [ ] Change service and kitchen statuses; refresh and verify persistence.
 - [ ] Assign a different table; invalid/small/conflicting tables are rejected.

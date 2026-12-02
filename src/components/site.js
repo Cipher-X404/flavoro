@@ -40,7 +40,7 @@ export function header(active = 'Home') {
     <nav class="desktop-nav" aria-label="Primary"><ul>${links}</ul></nav>
     <div class="header-actions">
       <a class="user-link" href="/pages/user-dashboard.html" aria-label="Your dashboard"><i data-lucide="user"></i></a>
-      <a class="button button-primary header-cta magnetic" href="/pages/reservations.html"><i data-lucide="calendar-days"></i><span>Book a Table</span></a>
+      <a class="button button-primary header-cta magnetic" aria-label="Book a table" href="/pages/reservations.html"><i data-lucide="calendar-days"></i><span>Book a Table</span></a>
       <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-navigation" data-menu-toggle><span>MENU</span><i data-lucide="menu"></i></button>
     </div>
     <div class="mobile-menu" id="mobile-navigation" data-mobile-menu>
@@ -58,11 +58,12 @@ export function footer() {
   return `<footer class="site-footer">
     <div class="footer-display">
       <a class="footer-email" href="mailto:hello@flavoro.com" aria-label="Email Flavoro at hello@flavoro.com">HELLO@FLAVORO.COM</a>
-      <div class="footer-socials" aria-label="Flavoro social links">
-        <a class="social-instagram" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Flavoro on Instagram">INSTAGRAM</a>
+      <p class="footer-social-note">Social profiles are not connected in this preview.</p>
+      <div class="footer-socials" aria-label="Social profiles — not connected in this preview">
+        <span class="social-instagram social-unavailable" aria-label="INSTAGRAM profile not connected">INSTAGRAM</span>
         <div class="footer-social-pair">
-          <a class="social-facebook" href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Flavoro on Facebook">FACEBOOK</a>
-          <a class="social-whatsapp" href="https://wa.me/2340000000000" target="_blank" rel="noopener noreferrer" aria-label="Message Flavoro on WhatsApp">WHATSAPP</a>
+          <span class="social-facebook social-unavailable" aria-label="FACEBOOK profile not connected">FACEBOOK</span>
+          <span class="social-whatsapp social-unavailable" aria-label="WHATSAPP profile not connected">WHATSAPP</span>
         </div>
       </div>
     </div>

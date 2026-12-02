@@ -2,11 +2,31 @@ import { initializeIcons } from './icons.js'
 const KEY = 'flavoro_order_bag'
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const money = value => `$${Number(value).toFixed(2)}`
-function readBag() { try { const data = JSON.parse(sessionStorage.getItem(KEY) || '[]'); return Array.isArray(data) ? data.filter(item => item && Number.isFinite(Number(item.price)) && Number(item.price) >= 0 && Number.isInteger(Number(item.qty)) && Number(item.qty) > 0) : [] } catch { return [] } }
+function readBag() {
+ try {
+  const data = JSON.parse(sessionStorage.getItem(KEY) || '[]')
+  if (!Array.isArray(data)) return []
+  return data.filter(item => item && typeof item.name === 'string' &&
+   Number.isFinite(Number(item.price)) && Number(item.price) >= 0 &&
+   Number.isSafeInteger(Number(item.qty)) && Number(item.qty) > 0 &&
+   Number.isFinite(Number(item.price) * Number(item.qty)))
+   .map(item => ({ ...item,
+    excludedIngredients: Array.isArray(item.excludedIngredients) ? item.excludedIngredients.filter(value => typeof value === 'string') : [],
+    selectedAddons: Array.isArray(item.selectedAddons) ? item.selectedAddons.filter(value => value && typeof value.name === 'string') : [],
+   }))
+ } catch { return [] }
+}
 function writeBag(items) { sessionStorage.setItem(KEY, JSON.stringify(items)) }
 export function initCheckout() {
  const root = document.querySelector('#checkout-root'); if (!root) return
  let step = 'details'
+ // Capture edits before a quantity/remove redraw so the guest never loses a draft.
+ const captureDraft = () => {
+  const form = root.querySelector('#checkout-form')
+  if (!form) return
+  const data = new FormData(form)
+  draft = Object.fromEntries(['name', 'email', 'notes', 'service'].map(key => [key, String(data.get(key) ?? '')]))
+ }
  const draw = () => {
   const items = readBag(), subtotal = items.reduce((sum, i) => sum + Number(i.price) * Number(i.qty), 0)
   if (!items.length) { root.innerHTML = `<div class="checkout-empty"><span class="checkout-empty-icon"><i data-lucide="shopping-bag"></i></span><span class="eyebrow">A LITTLE ROOM FOR SOMETHING GOOD</span><h2>Your bag is empty.</h2><p>Discover the menu and save something to your preview bag.</p><a class="button button-dark" href="/pages/menu.html#order">Explore the menu <i data-lucide="arrow-up-right"></i></a></div>`; initializeIcons(); return }
@@ -20,8 +40,8 @@ export function initCheckout() {
    container.innerHTML = `<span class="eyebrow">02 / REVIEW</span><h2 tabindex="-1">A moment to <em>check.</em></h2><p>Your preview is ready. Nothing has been submitted.</p><div class="checkout-review"><div><span>Guest</span><strong>${escape(draft.name)}</strong></div><div><span>Email</span><strong>${escape(draft.email)}</strong></div><div><span>Service</span><strong>${escape(draft.service)}</strong></div>${draft.notes ? `<div><span>Notes</span><strong>${escape(draft.notes)}</strong></div>` : ''}</div><div class="checkout-unavailable"><i data-lucide="info"></i><div><strong>Ordering is not connected yet</strong><p>There is no payment step and no order can be placed. Your bag remains available in this browser tab.</p></div></div><button type="button" class="button button-dark checkout-next" id="checkout-edit-details">Edit details <i data-lucide="arrow-left"></i></button><a class="checkout-edit" href="/pages/menu.html#order">Continue exploring the menu ↗</a>`
    container.querySelector('#checkout-edit-details').onclick=()=>{step='details';draw();root.querySelector('#checkout-form input')?.focus()}
   }
-  root.querySelectorAll('[data-qty]').forEach(button => button.onclick=()=>{const list=readBag(), index=Number(button.dataset.qty);if(!list[index])return;list[index].qty=Number(list[index].qty)+Number(button.dataset.delta);if(list[index].qty<=0)list.splice(index,1);writeBag(list);draw()})
-  root.querySelectorAll('[data-remove]').forEach(button => button.onclick=()=>{const list=readBag();list.splice(Number(button.dataset.remove),1);writeBag(list);draw()})
+  root.querySelectorAll('[data-qty]').forEach(button => button.onclick=()=>{captureDraft();const list=readBag(), index=Number(button.dataset.qty);if(!list[index])return;list[index].qty=Number(list[index].qty)+Number(button.dataset.delta);if(list[index].qty<=0)list.splice(index,1);writeBag(list);draw()})
+  root.querySelectorAll('[data-remove]').forEach(button => button.onclick=()=>{captureDraft();const list=readBag();list.splice(Number(button.dataset.remove),1);writeBag(list);draw()})
   initializeIcons()
  }
  let draft = null

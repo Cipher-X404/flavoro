@@ -142,7 +142,7 @@ const admin = document.body.dataset.dashboard === 'admin'
 const root = document.querySelector('#dashboard')
 const role = admin ? 'admin' : 'user'
 
-const isPreviewMode = new URLSearchParams(location.search).get('preview') === 'true'
+const isPreviewMode = !admin && new URLSearchParams(location.search).get('preview') === 'true'
 if (!isSignedIn(role) && !isPreviewMode) {
   location.replace(admin ? '/pages/admin-login.html' : '/pages/login.html')
 }
@@ -1722,5 +1722,7 @@ function bind() {
 }
 
 // Initial render
-resetJournalStudio()
-show('overview')
+if (!admin || isSignedIn('admin')) {
+  resetJournalStudio()
+  show('overview')
+}

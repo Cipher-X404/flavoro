@@ -66,9 +66,9 @@ export const saveSettings = (value) => write(keys.settings, value)
 
 export const getFavorites = () => {
   const data = read(keys.favorites, null)
-  if (Array.isArray(data) && data.length > 0) return data
+  if (Array.isArray(data)) return data
   // Default favorites for immediate richness
-  return ['fire-grilled-chicken', 'tasting-seven-course', 'garden-over-fire']
+  return ['fire-grilled-chicken', 'tasting-7-course', 'garden-over-fire']
 }
 export const saveFavorites = (value) => write(keys.favorites, value)
 
