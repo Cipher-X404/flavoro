@@ -310,20 +310,23 @@ function shell() {
 
   <main class="ux-main" id="ux-main" tabindex="-1"></main>
 
-  <nav class="ux-dock-wrap" aria-label="Guest Club sections">
-    <div class="ux-dock" id="ux-dock" role="menubar">
+  <nav class="ux-rail-wrap" aria-label="Guest Club sections">
+    <div class="ux-rail" id="ux-dock" role="menubar">
       ${NAV.map(
-        ([id, ic, label]) => `
-        <button type="button" role="menuitem" class="ux-dock-item ${current === id ? 'is-active' : ''}"
-          data-nav="${id}" aria-label="${label}" ${current === id ? 'aria-current="page"' : ''}>
-          <span class="ux-dock-icon">${icon(ic)}${badge(id) ? `<span class="ux-dock-badge" aria-label="${badge(id)}">${badge(id) > 9 ? '9+' : badge(id)}</span>` : ''}</span>
-          <span class="ux-dock-label">${label}</span>
-        </button>`,
+        ([id, ic, label]) => {
+          const count = badge(id)
+          return `
+        <button type="button" role="menuitem" class="ux-rail-item ${current === id ? 'is-active' : ''}"
+          data-nav="${id}" aria-label="${label}${count ? `, ${count}` : ''}" ${current === id ? 'aria-current="page"' : ''}>
+          ${icon(ic)}
+          <span class="ux-rail-label">${label}${count ? `<b class="ux-rail-count">${count > 9 ? '9+' : count}</b>` : ''}</span>
+        </button>`
+        },
       ).join('')}
-      <span class="ux-dock-rule" aria-hidden="true"></span>
-      <a class="ux-dock-item ux-dock-site" href="/index.html" aria-label="Return to the website">
-        <span class="ux-dock-icon">${icon('arrow-up-right')}</span>
-        <span class="ux-dock-label">Website</span>
+      <span class="ux-rail-gap" aria-hidden="true"></span>
+      <a class="ux-rail-item" href="/index.html" aria-label="Return to the website">
+        ${icon('arrow-up-right')}
+        <span class="ux-rail-label">Website</span>
       </a>
     </div>
   </nav>
@@ -358,16 +361,15 @@ function shell() {
   })
 
   bindDockKeys()
-  bindDockMagnify()
   drawIcons()
 }
 
-/* Dock keyboard support: arrows move between items, Home/End jump. */
+/* Rail keyboard support: arrows move between items, Home/End jump. */
 function bindDockKeys() {
-  const dock = root.querySelector('#ux-dock')
-  if (!dock) return
-  dock.addEventListener('keydown', (event) => {
-    const items = [...dock.querySelectorAll('.ux-dock-item')]
+  const rail = root.querySelector('#ux-dock')
+  if (!rail) return
+  rail.addEventListener('keydown', (event) => {
+    const items = [...rail.querySelectorAll('.ux-rail-item')]
     const index = items.indexOf(document.activeElement)
     if (index < 0) return
     let next = null
@@ -381,32 +383,6 @@ function bindDockKeys() {
   })
 }
 
-/* Subtle pointer-fine magnification: the icon lifts, the label stays put. */
-function bindDockMagnify() {
-  const dock = root.querySelector('#ux-dock')
-  if (!dock || !matchMedia('(pointer: fine)').matches) return
-  const icons = [...dock.querySelectorAll('.ux-dock-icon')]
-  dock.addEventListener('mousemove', (event) => {
-    if (matchMedia('(max-width: 719px)').matches) return
-    for (const el of icons) {
-      const rect = el.getBoundingClientRect()
-      const distance = Math.abs(event.clientX - (rect.left + rect.width / 2))
-      if (distance < 96) {
-        const lift = (1 - distance / 96) * 7
-        const scale = 1 + (1 - distance / 96) * 0.14
-        el.style.transform = `translateY(-${lift.toFixed(1)}px) scale(${scale.toFixed(3)})`
-      } else {
-        el.style.transform = ''
-      }
-    }
-  })
-  dock.addEventListener('mouseleave', () => {
-    icons.forEach((el) => {
-      el.style.transform = ''
-    })
-  })
-}
-
 /* --------------------------------------------------------- notifications */
 
 function renderNotifications() {
@@ -417,7 +393,6 @@ function renderNotifications() {
   if (!list.length) {
     body.innerHTML = `
       <div class="ux-notif-empty">
-        ${icon('bell')}
         <p>Nothing yet. Booking a table or changing a status creates an update here.</p>
         <small>In-app only. Nothing is sent by email or SMS.</small>
       </div>`
@@ -434,7 +409,7 @@ function renderNotifications() {
         .map(
           (n) => `
         <li class="${n.read ? 'is-read' : ''}">
-          <span class="ux-notif-icon">${icon(n.icon || 'bell')}</span>
+          <span class="ux-n-dot" aria-hidden="true"></span>
           <div>
             <b>${escape(n.title)}</b>
             <p>${escape(n.message)}</p>
@@ -517,17 +492,11 @@ function show(panel) {
 
 function statusChip(status) {
   const key = String(status || '').replace('_', '-')
-  return `<span class="ux-status status-${escape(key)}">${escape(RESERVATION_STATUS_LABELS[status] || status)}</span>`
+  return `<span class="ux-stamp stamp-${escape(key)}">${escape(RESERVATION_STATUS_LABELS[status] || status)}</span>`
 }
 
-function emptyState(ic, title, text, action) {
-  return `
-    <div class="ux-empty">
-      ${icon(ic)}
-      <h3>${escape(title)}</h3>
-      <p>${escape(text)}</p>
-      ${action || ''}
-    </div>`
+function emptyState(_icon, title, text, action) {
+  return `<p class="ux-empty"><b>${escape(title)}</b> ${escape(text)} ${action || ''}</p>`
 }
 
 function pageHead(eyebrow, title, emphasis, intro, actions = '') {
@@ -535,7 +504,7 @@ function pageHead(eyebrow, title, emphasis, intro, actions = '') {
   return `
     <header class="ux-page-head">
       <div>
-        <p class="ux-eyebrow">${escape(eyebrow)}</p>
+        <p class="ux-tab">${escape(eyebrow)}</p>
         <h1>${parts[0]}<em>${escape(emphasis)}</em>${parts[1] || ''}</h1>
         ${intro ? `<p class="ux-intro">${intro}</p>` : ''}
       </div>
@@ -575,47 +544,44 @@ function homePanel() {
   }))
   const posts = published.length ? published : staticDispatches
 
-  const stats = [
-    ['Upcoming tables', upcoming.length ? String(upcoming.length) : 'None', 'tables'],
-    ['Saved dishes', favorites.length ? String(favorites.length) : 'None', 'saved'],
-    ['Order bag', bag ? `${bag} item${bag === 1 ? '' : 's'}` : 'Empty', 'bag'],
-    ['Concierge', openInquiries ? `${openInquiries} awaiting reply` : inquiries.length ? 'All answered' : 'No requests', 'requests'],
+  const runline = [
+    { text: upcoming.length ? `${upcoming.length} ${upcoming.length === 1 ? 'table' : 'tables'} coming` : 'no table booked', target: 'tables' },
+    { text: favorites.length ? `${favorites.length} ${favorites.length === 1 ? 'dish' : 'dishes'} saved` : 'nothing saved yet', target: 'saved' },
+    { text: bag ? `${bag} ${bag === 1 ? 'item' : 'items'} packed` : 'bag empty', target: 'bag' },
+    { text: openInquiries ? `${openInquiries} awaiting reply` : inquiries.length ? 'all answered' : 'no requests', target: 'requests' },
   ]
 
   return `
   ${pageHead('Guest Club — ' + todayLabel(), `${greeting()}, {}`, escape(firstName()) + '.', 'Your tables, saved dishes and requests — kept in this browser.')}
 
-  <nav class="ux-facts" aria-label="Your summary">
-    ${stats
+  <p class="ux-runline" aria-label="Your summary">
+    ${runline
       .map(
-        ([label, value, target]) => `
-        <button type="button" class="ux-fact" data-nav="${target}">
-          <b>${escape(value)}</b>
-          <span>${escape(label)}</span>
-        </button>`,
+        (part, index) =>
+          `${index ? '<span class="ux-run-gap" aria-hidden="true">·</span>' : ''}<button type="button" class="ux-run-part" data-nav="${part.target}"><b>${escape(part.text)}</b></button>`,
       )
       .join('')}
-  </nav>
+  </p>
 
   ${
     next
       ? `
-  <section class="ux-next-table" aria-label="Your next table">
-    <div class="ux-next-when">
-      <p class="ux-eyebrow">Your next table</p>
-      <p class="ux-next-date">${escape(formatDateCompact(next.date))}</p>
-      <p class="ux-next-time">${escape(formatTime12(next.time))}</p>
-      <p class="ux-next-meta">
-        ${icon('users')} ${Number(next.partySize)} guests
-        ${icon('chevron-right')} ${escape(next.zoneName)}
-      </p>
-      <p class="ux-ref">${escape(next.reference)}</p>
+  <section class="ux-open-page" aria-label="Your next table">
+    <div class="ux-open-lead">
+      <p class="ux-tab">Your next table</p>
+      <p class="ux-open-time">${escape(formatTime12(next.time))}</p>
+      <p class="ux-open-date">${escape(formatDateCompact(next.date))}</p>
+      <p class="ux-open-ref">${escape(next.reference)}</p>
     </div>
-    <div class="ux-next-info">
-      ${statusChip(next.status)}
+    <div class="ux-open-body">
+      <div class="ux-open-stamp">${statusChip(next.status)}</div>
       <h2>${escape(next.experience || 'Dinner at Flavoro')}</h2>
-      <p class="ux-next-table-name">${escape(next.tableName || 'Table assigned on the evening')}</p>
-      ${next.notes || next.occasion || next.dietary ? `<p class="ux-next-note">${icon('info')} ${escape([next.occasion, next.dietary, next.notes].filter(Boolean).join(' · '))}</p>` : ''}
+      <dl class="ux-open-lines">
+        <div><dt>Party</dt><dd>${Number(next.partySize)} guests</dd></div>
+        <div><dt>Room</dt><dd>${escape(next.zoneName)}</dd></div>
+        <div><dt>Table</dt><dd>${escape(next.tableName || 'Assigned on the evening')}</dd></div>
+      </dl>
+      ${next.notes || next.occasion || next.dietary ? `<p class="ux-next-note">${escape([next.occasion, next.dietary, next.notes].filter(Boolean).join(' · '))}</p>` : ''}
       <div class="ux-btn-row">
         <a class="ux-btn solid" href="/pages/reservations.html?manage=${encodeURIComponent(next.id)}">${icon('pencil')}<span>Modify</span></a>
         <a class="ux-btn ghost" href="/pages/reservations.html?repeat=${encodeURIComponent(next.id)}">${icon('rotate-ccw')}<span>Book again</span></a>
@@ -624,14 +590,8 @@ function homePanel() {
     </div>
   </section>`
       : `
-  <section class="ux-next-table is-empty" aria-label="Your next table">
-    <div>
-      <p class="ux-eyebrow">Your next table</p>
-      <h2>Nothing booked yet.</h2>
-      <p class="ux-next-note">Evenings run Wednesday to Sunday. Pick a sitting and we will hold the table in this browser.</p>
-    </div>
-    <a class="ux-btn solid" href="/pages/reservations.html">${icon('calendar-days')}<span>Book a table</span></a>
-  </section>`
+  <p class="ux-empty"><b>Nothing booked yet.</b> Evenings run Wednesday to Sunday — <a class="ux-link" href="/pages/reservations.html">pick a sitting</a> and we will hold the table in this browser.</p>
+  `
   }
 
   ${
@@ -724,8 +684,8 @@ function reservationCard(reservation) {
         ${statusChip(reservation.status)}
         <b>${escape(reservation.experience || 'Dinner')}</b>
         <span>${escape(reservation.tableName || 'Table assigned on the evening')}</span>
-        ${order?.itemCount ? `<span class="ux-chip">${icon('utensils-crossed') || ''} ${order.itemCount} pre-ordered · ${money(order.subtotal)}</span>` : ''}
-        <span class="ux-chip kitchen">${icon('flame')} ${escape(KITCHEN_STATUS_LABELS[reservation.kitchenStatus] || 'Queued')}</span>
+        ${order?.itemCount ? `<span class="ux-stamp">${order.itemCount} pre-ordered · ${money(order.subtotal)}</span>` : ''}
+        <span class="ux-stamp stamp-dim">${icon('flame')} ${escape(KITCHEN_STATUS_LABELS[reservation.kitchenStatus] || 'Queued')}</span>
       </div>
       <div class="ux-res-actions">
         ${canModify ? `<a class="ux-btn ghost sm" href="/pages/reservations.html?manage=${encodeURIComponent(reservation.id)}">${icon('pencil')}<span>Modify</span></a>` : ''}
@@ -775,19 +735,22 @@ function tablesPanel() {
     `<a class="ux-btn solid" href="/pages/reservations.html">${icon('plus')}<span>Book a table</span></a>`,
   )}
 
-  <nav class="ux-facts" aria-label="Booking summary">
-    <div class="ux-fact is-static"><b>${upcoming.length || 'None'}</b><span>Upcoming</span></div>
-    <div class="ux-fact is-static"><b>${stats.completed || 0}</b><span>Visits enjoyed</span></div>
-    <div class="ux-fact is-static"><b>${stats.covers || 0}</b><span>Covers served</span></div>
-    <div class="ux-fact is-static"><b>${stats.cancelled || 0}</b><span>Cancelled</span></div>
-  </nav>
+  <p class="ux-runline is-static" aria-label="Booking summary">
+    <b>${upcoming.length || 'No'} ${upcoming.length === 1 ? 'table' : 'tables'} coming</b>
+    <span class="ux-run-gap" aria-hidden="true">·</span>
+    <b>${stats.completed || 0} ${stats.completed === 1 ? 'visit' : 'visits'} enjoyed</b>
+    <span class="ux-run-gap" aria-hidden="true">·</span>
+    <b>${stats.covers || 0} covers served</b>
+    <span class="ux-run-gap" aria-hidden="true">·</span>
+    <b>${stats.cancelled || 0} cancelled</b>
+  </p>
 
   <section class="ux-block">
     <div class="ux-section-row"><h2>Upcoming</h2></div>
     ${
       upcoming.length
         ? upcoming.map(reservationCard).join('')
-        : emptyState('calendar-days', 'No table booked', 'Choose an evening and we will hold the table here.', `<a class="ux-btn solid" href="/pages/reservations.html"><span>Book a table</span></a>`)
+        : emptyState('calendar-days', 'No table booked', 'Choose an evening and we will hold the table here.', `<a class="ux-link" href="/pages/reservations.html">book a table</a>`)
     }
   </section>
 
@@ -833,25 +796,23 @@ function savedPanel() {
 
   ${
     favoriteItems.length
-      ? `<div class="ux-card-grid">
+      ? `<div class="ux-ledger">
     ${favoriteItems
       .map(
         (item) => `
-      <article class="ux-dish-card">
-        <img src="${escape(item.image)}" alt="${escape(item.name)}" loading="lazy">
-        <div class="ux-dish-body">
-          <div class="ux-dish-top"><h3>${escape(item.name)}</h3><b>${money(item.price)}</b></div>
-          <p>${escape(item.description || '')}</p>
-          <div class="ux-dish-actions">
-            <button type="button" class="ux-btn solid sm" data-fav-bag="${escape(item.id)}">${icon('shopping-bag')}<span>To bag</span></button>
-            <button type="button" class="ux-btn ghost sm" data-fav-remove="${escape(item.id)}">${icon('x')}<span>Remove</span></button>
-          </div>
-        </div>
+      <article class="ux-dish-line">
+        <img src="${escape(item.image)}" alt="" loading="lazy">
+        <span class="ux-dish-what"><b>${escape(item.name)}</b><small>${escape(item.description || '')}</small></span>
+        <b class="ux-dish-price">${money(item.price)}</b>
+        <span class="ux-row-actions">
+          <button type="button" class="ux-btn ghost sm" data-fav-bag="${escape(item.id)}">${icon('shopping-bag')}<span>To bag</span></button>
+          <button type="button" class="ux-btn ghost sm" data-fav-remove="${escape(item.id)}">${icon('x')}<span>Remove</span></button>
+        </span>
       </article>`,
       )
       .join('')}
   </div>`
-      : emptyState('heart', 'Nothing saved yet', 'Save a dish below or from the menu page, and it will wait here.', `<a class="ux-btn solid" href="/pages/menu.html"><span>Browse the menu</span>${icon('arrow-up-right')}</a>`)
+      : emptyState('heart', 'Nothing saved yet', 'Save a dish below or from the menu page, and it will wait here.', `<a class="ux-link" href="/pages/menu.html">browse the menu</a>`)
   }
   `
 }
@@ -863,7 +824,7 @@ function bagPanel() {
   if (!items.length) {
     return `
     ${pageHead('Order bag', 'Your {}', 'bag.', 'Dishes gathered from the menu, ready for the checkout.')}
-    ${emptyState('shopping-bag', 'The bag is empty', 'Add dishes from the menu or from your saved list.', `<a class="ux-btn solid" href="/pages/menu.html"><span>Browse the menu</span>${icon('arrow-up-right')}</a>`)}
+    ${emptyState('shopping-bag', 'The bag is empty', 'Add dishes from the menu or from your saved list.', `<a class="ux-link" href="/pages/menu.html">add dishes from the menu</a>`)}
     `
   }
 
@@ -936,8 +897,8 @@ function requestsPanel() {
           <article class="ux-inquiry">
             <div class="ux-inquiry-top">
               <span class="ux-ref">${escape(inquiry.reference)}</span>
-              <span class="ux-chip">${escape(inquiry.topicLabel || INQUIRY_TOPICS[inquiry.topic] || 'Concierge')}</span>
-              <span class="ux-status status-${escape(inquiry.status === 'new' ? 'pending' : inquiry.status === 'answered' ? 'confirmed' : 'completed')}">${escape(INQUIRY_STATUS[inquiry.status] || inquiry.status)}</span>
+              <span class="ux-stamp stamp-dim">${escape(inquiry.topicLabel || INQUIRY_TOPICS[inquiry.topic] || 'Concierge')}</span>
+              <span class="ux-stamp stamp-${escape(inquiry.status === 'new' ? 'pending' : inquiry.status === 'answered' ? 'confirmed' : 'completed')}">${escape(INQUIRY_STATUS[inquiry.status] || inquiry.status)}</span>
             </div>
             <p class="ux-inquiry-msg">${escape(inquiry.message)}</p>
             <p class="ux-inquiry-meta">
@@ -948,7 +909,7 @@ function requestsPanel() {
           </article>`,
             )
             .join('')}</div>`
-        : emptyState('message-square', 'No requests yet', 'The concierge answers table questions, private salon enquiries and cellar tastings.', `<a class="ux-btn solid" href="/pages/contact.html"><span>Write to the concierge</span>${icon('arrow-up-right')}</a>`)
+        : emptyState('message-square', 'No requests yet', 'The concierge answers table questions, private salon enquiries and cellar tastings.', `<a class="ux-link" href="/pages/contact.html">write to the concierge</a>`)
     }
   </section>
 
