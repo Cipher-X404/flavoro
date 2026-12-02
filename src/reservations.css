@@ -3399,3 +3399,10 @@ body.rsv-modal-open {
     flex-direction: column;
   }
 }
+
+/* Distinguish orange surfaces from orange text for readable contrast. */
+.rsv-step-head .rsv-kicker, .rsv-step-head h2 em,
+.rsv-lookup-intro .rsv-kicker, .rsv-lookup-intro h2 em { color:#a34d00; }
+.rsv-zone-card .rsv-zone-copy small { color:#6b6258; }
+.rsv-date-card:not(.is-selected):not(.is-unavailable) .rsv-date-state { color:#186c37; }
+.rsv-btn.rsv-btn-primary { color:#201208; }

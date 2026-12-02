@@ -1,4 +1,6 @@
 import './admin-dashboard.css'
+import './dashboard-os.css'
+import { initDashboardOS, downloadFile, prepareDashboardPhoto } from './dashboard-os.js'
 import { gsap } from 'gsap'
 import {
   createIcons,
@@ -122,8 +124,7 @@ const drawIcons = () => createIcons({ icons, attrs: { 'aria-hidden': 'true' }, n
 
 const root = document.querySelector('#dashboard')
 root.classList.add('tp-root')
-const isPreview = new URLSearchParams(location.search).get('preview') === 'true'
-if (!isSignedIn('admin') && !isPreview) {
+if (!isSignedIn('admin')) {
   location.replace('/pages/admin-login.html')
 }
 
@@ -137,18 +138,20 @@ const stamp = (text, tone = '') => `<span class="tp-stamp ${tone}">${escape(text
 /* ------------------------------------------------------------------ state */
 
 const NAV = [
-  ['service', 'flame', 'Service'],
-  ['book', 'clipboard-list', 'Book'],
+  ['service', 'flame', 'Today'],
+  ['book', 'clipboard-list', 'Bookings'],
   ['floor', 'calendar-days', 'Floor'],
-  ['carte', 'utensils-crossed', 'Carte'],
-  ['letters', 'mail', 'Letters'],
+  ['carte', 'utensils-crossed', 'Menu'],
+  ['letters', 'mail', 'Inbox'],
   ['journal', 'book-open', 'Journal'],
   ['notices', 'megaphone', 'Notices'],
-  ['house', 'settings-2', 'House'],
+  ['house', 'settings-2', 'Settings'],
 ]
 
 let current = 'service'
 let bookTab = 'bookings'
+let menuQuery = ''
+let menuCategory = 'all'
 const bookFilters = { query: '', status: 'all', scope: 'upcoming', date: '' }
 const openDockets = new Set()
 let floorDate = todayISO()
@@ -178,7 +181,7 @@ function serviceLine() {
     <span>·</span>
     <span>${escape(HOUSE.tzLabel)}</span>
     <span>·</span>
-    <time id="tp-clock">${escape(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</time>
+    <time id="tp-clock">${escape(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: HOUSE.timeZone }))}</time>
   `
 }
 
@@ -186,7 +189,7 @@ function startClock() {
   if (clockTimer) clearInterval(clockTimer)
   const tick = () => {
     const el = root.querySelector('#tp-clock')
-    if (el) el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    if (el) el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: HOUSE.timeZone })
   }
   tick()
   clockTimer = setInterval(tick, 1000)
@@ -195,37 +198,20 @@ function startClock() {
 function shell() {
   const unread = getUnreadCount({ audience: 'admin' })
   root.innerHTML = `
-    <header class="tp-header">
-      <a class="tp-brand" href="/index.html">
-        <b>Flavoro</b>
-        <span>Back of house</span>
-      </a>
-      <div class="tp-service-line" role="status">${serviceLine()}</div>
-      <div class="tp-header-actions">
-        <button type="button" class="tp-bell" id="tp-bell" aria-label="Notifications${unread ? `, ${unread} unread` : ''}" aria-haspopup="dialog" aria-expanded="false">
-          <i data-lucide="bell"></i>
-          ${unread ? `<span class="tp-bell-count">${unread}</span>` : ''}
-        </button>
-        <a class="tp-ghost-btn" href="/index.html"><span>Website</span><i data-lucide="arrow-up-right"></i></a>
-        <button type="button" class="tp-ghost-btn" data-signout><span>Sign out</span><i data-lucide="log-out"></i></button>
-      </div>
-    </header>
-
-    <main class="tp-main" id="tp-main"></main>
+    <a class="os-skip" href="#tp-main">Skip to content</a><main class="tp-main" id="tp-main" tabindex="-1"></main>
 
     <nav class="tp-rail-wrap" aria-label="Back of house sections">
-      <div class="tp-rail" role="menubar" id="tp-rail">
+      <div class="tp-rail" id="tp-rail">
         ${NAV.map(([id, ic, label]) => railItem(id, ic, label)).join('')}
         <span class="tp-rail-gap" aria-hidden="true"></span>
-        <a class="tp-rail-item" href="/index.html" role="menuitem">
-          <i data-lucide="globe"></i>
-          <span class="tp-rail-label">Front</span>
-        </a>
+        <button type="button" class="tp-rail-item os-dock-utility" id="tp-bell" aria-label="Notifications${unread ? `, ${unread} unread` : ''}" aria-haspopup="dialog" aria-expanded="false"><i data-lucide="bell"></i>${unread ? `<span class="tp-bell-count">${unread}</span>` : ''}<span>Updates</span></button>
+        <a class="tp-rail-item os-dock-utility" href="/index.html" aria-label="Return to website"><i data-lucide="globe"></i><span>Website</span></a>
+        <button type="button" class="tp-rail-item os-dock-utility" data-signout aria-label="Sign out"><i data-lucide="log-out"></i><span>Sign out</span></button>
       </div>
     </nav>
 
     <div class="tp-scrim" id="tp-scrim" hidden></div>
-    <aside class="tp-notif-panel" id="tp-notif" aria-hidden="true" role="dialog" aria-label="Notifications">
+    <aside class="tp-notif-panel" id="tp-notif" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Notifications">
       <div class="tp-notif-head">
         <h2>Notifications</h2>
         <button type="button" class="tp-x" id="tp-notif-close" aria-label="Close notifications"><i data-lucide="x"></i></button>
@@ -281,6 +267,7 @@ function shell() {
   })
 
   drawIcons()
+  initDashboardOS(root)
   startClock()
 }
 
@@ -288,7 +275,7 @@ function railItem(id, ic, label) {
   const badge = railBadge(id)
   return `
     <button type="button" class="tp-rail-item ${current === id ? 'is-active' : ''}" data-nav="${id}"
-      role="menuitem" aria-label="${label}${badge ? `, ${badge}` : ''}" ${current === id ? 'aria-current="page"' : ''}>
+      aria-label="${label}${badge ? `, ${badge}` : ''}" ${current === id ? 'aria-current="page"' : ''}>
       <i data-lucide="${ic}"></i>
       <span class="tp-rail-label">${label}${badge ? `<b class="tp-dock-badge">${badge}</b>` : ''}</span>
     </button>
@@ -349,6 +336,7 @@ function refreshBell() {
 
 function show(panel) {
   current = NAV.some(([id]) => id === panel) ? panel : 'service'
+  history.replaceState(null, '', `${location.pathname}${location.search}#${current}`)
   const main = root.querySelector('#tp-main')
   main.innerHTML = PANELS[current]()
   drawIcons()
@@ -390,141 +378,36 @@ function sectionHead(title, count, actions = '') {
 
 function servicePanel() {
   const stats = getAdminStats()
-  const letters = listInquiries().filter((item) => item.status === 'new')
-  const subs = listDispatchSubscribers().length
-  const drafts = getDraftPosts().length
-  const published = getPublishedPosts()
-  const today = getTodayReservations().sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-  const notice = getUpdate()
-  const next = listReservations({ upcomingOnly: true, sort: 'schedule', limit: 6 })
-  const nextOpen = nextOpenDay()
-
-  const runline = `
-    <p class="tp-runline">
-      ${escape(formatDateLong(todayISO()))} —
-      <b>${stats.todayBookings}</b> tables on today's book ·
-      <b>${stats.todayCovers}</b> covers expected ·
-      <b>${stats.pending}</b> awaiting confirmation ·
-      <b>${stats.kitchenQueue}</b> pre-orders in the kitchen queue ·
-      <b>${letters.length}</b> ${letters.length === 1 ? 'letter needs a reply' : 'letters need a reply'} ·
-      <b>${subs}</b> on the dispatch list ·
-      <b>${drafts}</b> journal ${drafts === 1 ? 'draft' : 'drafts'} in progress.
-    </p>
-  `
-
+  const today = getTodayReservations().filter(r => !['cancelled', 'no_show'].includes(r.status)).sort((a,b) => a.time.localeCompare(b.time))
+  const upcoming = listReservations({ upcomingOnly: true, sort: 'schedule' }).filter(r => ['confirmed','pending','seated'].includes(r.status))
+  const arrivals = today.length ? today : upcoming.slice(0,4)
+  const letters = listInquiries().filter(i => i.status === 'new')
+  const tables = getFloorOverview(todayISO())
+  const days = Array.from({length: 7}, (_, i) => {
+    const date = addDays(todayISO(), i)
+    const bookings = listReservations({date}).filter(r => !['cancelled','no_show'].includes(r.status))
+    return {date, covers: bookings.reduce((n,r) => n + Number(r.partySize),0), count: bookings.length}
+  })
+  const max = Math.max(1, ...days.map(d => d.covers))
+  const pending = listReservations({status:'pending', sort:'schedule'}).slice(0,3)
   return `
-    ${panelHead('Today\u2019s board', 'The <em>pass.</em>', 'Everything the house needs before doors open, read from the book as it stands this minute.')}
-    ${runline}
-    </div>
-
-    <div class="tp-section">
-      ${sectionHead('Tonight\u2019s seatings', today.length ? `${today.length} booked` : 'Closed or empty')}
-      ${today.length ? `
-        <div class="tp-ledger">
-          ${today.map((reservation, index) => serviceRow(reservation, index)).join('')}
-        </div>
-      ` : `
-        <p class="tp-empty">Nothing on the book for today. The next open evening is ${escape(nextOpen)} —
-          <button type="button" class="tp-link" data-go="book">open the book</button> to see the week ahead.</p>
-      `}
-      ${next.filter((r) => r.date !== todayISO()).length ? `
-        <div class="tp-section-note">Coming next, beyond tonight:</div>
-        <div class="tp-ledger">
-          ${next.filter((r) => r.date !== todayISO()).slice(0, 4).map((reservation, index) => serviceRow(reservation, index, true)).join('')}
-        </div>
-      ` : ''}
-    </div>
-
-    <div class="tp-section">
-      ${sectionHead('Needs a decision', `${stats.pending + letters.length} open`)}
-      ${stats.pending === 0 && letters.length === 0 ? `
-        <p class="tp-empty">Nothing waiting. Every table is confirmed and every letter answered.</p>
-      ` : `
-        <div class="tp-ledger">
-          ${listReservations({ status: 'pending', sort: 'schedule' }).map((reservation, index) => serviceRow(reservation, index, true)).join('')}
-        </div>
-        ${letters.length ? `
-          <div class="tp-section-note">Letters in the tray:</div>
-          <div class="tp-ledger">
-            ${letters.slice(0, 4).map((letter) => `
-              <div class="tp-table-line">
-                <span class="tp-index">${escape(letter.reference)}</span>
-                <span class="tp-t-name">${escape(letter.name)}</span>
-                <span class="tp-t-bookings">${escape(letter.topicLabel)} — ${escape(String(letter.message || '').slice(0, 90))}</span>
-                <span class="tp-t-meta">${stamp('Awaiting reply', 'pending')}</span>
-                <span class="tp-row-actions" style="grid-column:-2"><button type="button" class="tp-btn line sm" data-go="letters"><span>Open the tray</span></button></span>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-      `}
-    </div>
-
-    <div class="tp-section">
-      ${sectionHead('The room at a glance', `${getTables().filter((t) => t.status !== 'out_of_service').length} tables in service`)}
-      <div class="tp-ledger">
-        ${ZONES.map((zone) => {
-          const tables = getTables().filter((table) => table.zoneId === zone.id)
-          const seated = getFloorOverview(todayISO()).filter((table) => table.zoneId === zone.id && table.bookings.length > 0)
-          const seats = tables.reduce((sum, table) => sum + Number(table.seats || 0), 0)
-          return `
-            <div class="tp-rule-row">
-              <span class="tp-r-name">${escape(zone.name)}<small>${escape(zone.tagline)}</small></span>
-              <span class="tp-r-now"><b>${tables.length}</b> tables · <b>${seats}</b> seats</span>
-              <span class="tp-r-now"><b>${seated.length}</b> with bookings today <button type="button" class="tp-btn line sm" data-go="floor" style="margin-left:12px"><span>Walk the floor</span></button></span>
-            </div>
-          `
-        }).join('')}
-      </div>
-    </div>
-
-    <div class="tp-section">
-      ${sectionHead('What the front sees', notice?.enabled || published.length ? 'Live' : 'Quiet')}
-      <div class="tp-ledger">
-        <div class="tp-rule-row">
-          <span class="tp-r-name">Website notice<small>The banner visitors read on arrival</small></span>
-          <span class="tp-r-now">${notice?.enabled ? stamp('Live', 'orange') : stamp('Off', 'dim')}</span>
-          <span class="tp-r-now">${notice?.enabled ? escape(notice.title || notice.message || '') : 'No notice published.'}
-            <button type="button" class="tp-btn line sm" data-go="notices" style="margin-left:12px"><span>Edit</span></button></span>
-        </div>
-        <div class="tp-rule-row">
-          <span class="tp-r-name">Journal<small>The most recent dispatch on the site</small></span>
-          <span class="tp-r-now">${published.length ? stamp(`${published.length} published`) : stamp('None yet', 'dim')}</span>
-          <span class="tp-r-now">${published.length ? escape(published[0].title) : 'No dispatch published yet.'}
-            <button type="button" class="tp-btn line sm" data-go="journal" style="margin-left:12px"><span>Open the desk</span></button></span>
-        </div>
-      </div>
-    </div>
-  `
-}
-
-function serviceRow(reservation, index, compact = false) {
-  const s = reservation.status
-  const nextAct = s === 'pending'
-    ? `<button type="button" class="tp-btn orange sm" data-quick="confirm" data-id="${reservation.id}"><i data-lucide="check"></i><span>Confirm</span></button>`
-    : s === 'confirmed'
-      ? `<button type="button" class="tp-btn sm" data-quick="seat" data-id="${reservation.id}"><span>Seat</span></button>`
-      : ''
-  return `
-    <div class="tp-table-line">
-      <span class="tp-index">${String(index + 1).padStart(2, '0')}</span>
-      <span class="tp-when"><b>${escape(formatTime12(reservation.time))}</b><span>${escape(formatDateShort(reservation.date))}</span></span>
-      <span class="tp-t-name">${escape(reservation.guest?.name || 'Walk-in')}${compact ? '' : `<span class="tp-t-meta"> · ${escape(reservation.reference)}</span>`}</span>
-      <span class="tp-covers">${reservation.partySize}<span>covers</span></span>
-      <span class="tp-t-bookings">${escape(reservation.tableName || reservation.zoneName || 'Table on the night')}</span>
-      <span>${stamp(RESERVATION_STATUS_LABELS[s] || s, s)}</span>
-      <span class="tp-row-actions">${nextAct}<button type="button" class="tp-btn line sm" data-go="book"><span>Open</span></button></span>
-    </div>
-  `
-}
-
-function nextOpenDay() {
-  let date = todayISO()
-  for (let i = 0; i < 9; i += 1) {
-    if (isServiceDay(weekdayIndex(date))) return formatDateLong(date)
-    date = addDays(date, 1)
-  }
-  return 'the next open evening'
+    <div class="os-mast"><span class="os-wordmark"><i data-lucide="flame"></i> flavoro<span class="os-mast-divider"></span><small>THE PASS</small></span><span class="os-date">${escape(new Date().toLocaleDateString('en-US', {weekday:'long', month:'long',day:'numeric'}))}<span class="os-local">On this browser</span></span></div>
+    <section class="os-admin-intro">
+      <div><div class="os-eyebrow"><span class="os-live-dot"></span> A GOOD EVENING STARTS HERE</div><h1>A little order.<br><em>A lot of soul.</em></h1><p>The details are yours. The evening is theirs.<br>Let’s make it one worth coming back for.</p><div class="os-intro-actions"><a class="os-button dark" href="/pages/reservations.html"><i data-lucide="plus"></i> New reservation</a><button class="os-button light" data-go="book">Open the book <i data-lucide="arrow-up-right"></i></button></div></div>
+      <div class="os-service-photo"><img src="/images/restaurant-interior.jpg" alt="The warmly lit Flavoro dining room"><div class="os-photo-caption"><span class="os-live-dot"></span> THE HOUSE, RIGHT NOW <span>THE DINING ROOM</span></div><div class="os-photo-note"><span class="os-eyebrow">READY WHEN YOU ARE</span><strong>Set the scene.</strong><div class="tp-service-line" role="status">${serviceLine()}</div><button data-go="floor" aria-label="Manage the dining room"><i data-lucide="arrow-up-right"></i></button></div></div>
+    </section>
+    <section class="os-metrics" aria-label="Service snapshot">
+      ${[[stats.todayCovers,'Expected covers','users','Across today’s bookings','book'],[today.length,'Tables booked','calendar-days','On the book for today','book'],[stats.pending,'To confirm','clock','A little attention needed','book'],[stats.kitchenQueue,'In the kitchen','utensils-crossed','Queued or being prepared','kitchen']].map(([n,label,ic,note,target]) => `<button class="os-metric" ${target === 'kitchen' ? 'data-kitchen' : `data-go="${target}"`}><span class="os-metric-label">${label}<i data-lucide="${ic}"></i></span><strong>${String(n).padStart(2,'0')}</strong><span class="os-metric-note">${target==='book' && label==='To confirm' && !n ? 'Everything is up to date' : note}<i data-lucide="arrow-up-right"></i></span></button>`).join('')}
+    </section>
+    <div class="os-admin-grid">
+      <section class="os-card os-arrivals"><div class="os-card-head"><div><span class="os-eyebrow">THE GUEST LIST</span><h2>${today.length ? 'Tonight’s arrivals' : 'Next through the door'}<span class="os-inline-count">${arrivals.length}</span></h2></div><button class="os-text-link" data-go="book">View all <i data-lucide="arrow-up-right"></i></button></div>
+      <div class="os-arrival-labels"><span>GUEST</span><span>SITTING</span><span>STATUS</span></div>
+      ${arrivals.length ? arrivals.slice(0,4).map((r,i) => `<div class="os-arrival"><span class="os-guest-avatar tone-${i%3}">${escape((r.guest?.name || 'G').split(' ').map(n=>n[0]).slice(0,2).join(''))}</span><div class="os-guest-info"><b>${escape(r.guest?.name || 'Walk-in')}</b><small>${r.partySize} guests · ${escape(r.zoneName || r.tableName || 'Dining room')}</small></div><div class="os-arrival-time"><b>${escape(formatTime12(r.time))}</b><small>${escape(formatDateShort(r.date))}</small></div>${stamp(RESERVATION_STATUS_LABELS[r.status] || r.status, r.status)}<button class="os-round-button" data-go="book" aria-label="Open booking for ${escape(r.guest?.name)}"><i data-lucide="arrow-up-right"></i></button></div>`).join('') : '<div class="os-empty"><i data-lucide="calendar-days"></i><h3>A little room for possibility.</h3><p>No reservations on the horizon. New bookings will appear here.</p><a class="os-text-link" href="/pages/reservations.html">Make a reservation ↗</a></div>'}
+      <div class="os-card-foot"><span class="os-live-dot"></span> Connected to the reservation book <button data-go="book" class="os-text-link">Manage bookings</button></div></section>
+      <section class="os-card os-room"><div class="os-card-head"><div><span class="os-eyebrow">A PLACE FOR EVERYONE</span><h2>The room</h2></div><button class="os-round-button" data-go="floor" aria-label="Manage floor"><i data-lucide="arrow-up-right"></i></button></div><div class="os-floor-plan">${tables.slice(0,12).map((t,i) => `<button data-go="floor" class="os-floor-table ${t.status==='out_of_service' ? 'offline' : t.bookings.length ? 'booked' : ''} shape-${i%3}" aria-label="${escape(t.name)}, ${t.bookings.length} bookings, ${t.seats} seats"><span>${escape(t.name.replace(/Table /i,''))}</span><small>${t.seats} seats</small></button>`).join('')}</div><div class="os-floor-legend"><span><i></i>No bookings</span><span><i></i>Booked today</span><span>${tables.length} tables</span></div></section>
+      <section class="os-card os-week"><div class="os-card-head"><div><span class="os-eyebrow">LOOKING A LITTLE AHEAD</span><h2>Seven evenings</h2></div><span class="os-soft-label">Expected covers</span></div><div class="os-week-bars">${days.map((d,i) => `<button data-day-view="${d.date}" aria-label="${formatDateShort(d.date)}, ${d.covers} covers, ${d.count} bookings"><b>${d.covers}</b><div class="os-bar-track"><span style="height:${Math.max(3,d.covers/max*100)}%" class="${i===0?'today':''}"></span></div><small>${i===0?'Today':new Date(d.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})}</small></button>`).join('')}</div></section>
+      <section class="os-card os-attention"><div class="os-card-head"><div><span class="os-eyebrow">THE SMALL THINGS MATTER</span><h2>A moment of your time</h2></div><span class="os-attention-dot">${stats.pending+letters.length}</span></div>${pending.map(r=>`<button class="os-task" data-go="book"><span class="os-task-icon"><i data-lucide="calendar-days"></i></span><span><b>${escape(r.guest?.name || 'A guest')} is waiting</b><small>${r.partySize} guests · ${formatDateShort(r.date)} · Confirm their evening</small></span><i data-lucide="chevron-down" class="os-task-arrow"></i></button>`).join('')}<button class="os-task" data-go="letters"><span class="os-task-icon peach"><i data-lucide="mail"></i></span><span><b>${letters.length ? `${letters.length} letters to the house` : 'The inbox is all caught up'}</b><small>${letters.length ? 'A personal reply goes a long way.' : 'Concierge requests will find you here.'}</small></span><i data-lucide="arrow-up-right"></i></button><button class="os-task" data-go="journal"><span class="os-task-icon lavender"><i data-lucide="book-open"></i></span><span><b>${getDraftPosts().length} stories in the making</b><small>Your journal desk is ready when you are.</small></span><i data-lucide="arrow-up-right"></i></button></section>
+    </div><footer class="os-footnote"><span>Made for the way we host.</span><span>FLAVORO · BACK OF HOUSE</span><span>Local preview · Changes stay in this browser</span></footer>`
 }
 
 /* =========================================================================
@@ -535,14 +418,23 @@ function bookPanel() {
   const actions = `
     <div class="tp-seg" role="tablist" aria-label="Book sections">
       <button type="button" role="tab" aria-selected="${bookTab === 'bookings'}" class="${bookTab === 'bookings' ? 'is-active' : ''}" data-book-tab="bookings">Bookings</button>
+      <button type="button" role="tab" aria-selected="${bookTab === 'kitchen'}" class="${bookTab === 'kitchen' ? 'is-active' : ''}" data-book-tab="kitchen">Kitchen</button>
       <button type="button" role="tab" aria-selected="${bookTab === 'guests'}" class="${bookTab === 'guests' ? 'is-active' : ''}" data-book-tab="guests">Guest ledger</button>
     </div>
   `
   return `
     ${panelHead('The book', 'Every <em>table.</em>', 'The running ledger of the dining room — confirm, seat, reassign or release, and keep notes on the guests behind the bookings.', actions)}
     </div>
-    ${bookTab === 'bookings' ? bookingsSection() : guestsSection()}
+    ${bookTab === 'bookings' ? bookingsSection() : bookTab === 'kitchen' ? kitchenSection() : guestsSection()}
   `
+}
+
+function kitchenSection() {
+  const queue = listReservations({sort:'schedule'}).filter(r => ['confirmed','seated'].includes(r.status) && ['queued','preparing','ready'].includes(r.kitchenStatus))
+  return `<section class="tp-section">${sectionHead('At the pass', `${queue.length} active pre-orders`)}<div class="os-kitchen-grid">${queue.map(r => {
+    const order = getReservationMealOrder(r.id)
+    return `<article class="os-card os-kitchen-ticket"><span class="os-eyebrow">${escape(r.reference)} · ${escape(formatDateShort(r.date))}</span><h2>${escape(r.guest?.name || 'Guest')}</h2><p>${escape(formatTime12(r.time))} · ${r.partySize} guests · ${escape(r.tableName || r.zoneName || 'Unassigned')}</p>${r.dietary ? `<p class="os-allergy"><i data-lucide="alert-triangle"></i>${escape(r.dietary)}</p>`:''}<ul>${(order?.items || []).map(i=>`<li><b>${i.qty || i.quantity || 1} ×</b> ${escape(i.name)}</li>`).join('') || '<li>Open the booking for meal details.</li>'}</ul><label class="tp-label">Kitchen status<select data-book-kitchen="${r.id}">${Object.entries(KITCHEN_STATUS_LABELS).map(([v,l])=>`<option value="${v}" ${v===r.kitchenStatus?'selected':''}>${escape(l)}</option>`).join('')}</select></label><button class="os-text-link" data-book-details>Open reservations ↗</button></article>`
+  }).join('') || '<div class="os-empty"><h3>A clear pass.</h3><p>Confirmed pre-orders appear here as they reach the kitchen.</p></div>'}</div></section>`
 }
 
 function bookingsSection() {
@@ -577,16 +469,16 @@ function bookingsSection() {
       <div class="tp-seg" id="tp-book-scope">
         ${['upcoming', 'past', 'all'].map((scope) => `<button type="button" data-scope="${scope}" class="${bookFilters.scope === scope ? 'is-active' : ''}">${scope[0].toUpperCase() + scope.slice(1)}</button>`).join('')}
       </div>
-      <span style="font-size:12px;color:var(--ink-3);margin-left:auto">${list.length} ${list.length === 1 ? 'entry' : 'entries'} shown</span>
+      <button type="button" class="tp-btn line sm" id="tp-book-csv"><i data-lucide="download"></i> Export CSV</button><button type="button" class="tp-btn line sm" id="tp-book-clear">Clear filters</button><span id="tp-book-tally" style="font-size:10px;color:var(--ink-3);margin-left:auto">${list.length} ${list.length === 1 ? 'entry' : 'entries'} shown</span>
     </div>
 
-    ${list.length ? `
+    <div id="tp-book-results">${list.length ? `
       <div class="tp-ledger" id="tp-book-ledger">
         ${list.map((reservation, index) => docketRow(reservation, index)).join('')}
       </div>
     ` : `
       <p class="tp-empty">No bookings match this view. Widen the scope or clear the filters.</p>
-    `}
+    `}</div>
   `
 }
 
@@ -614,6 +506,7 @@ function docketRow(reservation, index) {
         <button type="button" class="tp-btn line sm" data-book-expand="${reservation.id}" aria-expanded="${isOpen}">
           <span>Details</span><i data-lucide="${isOpen ? 'chevron-down' : 'chevron-down'}"></i>
         </button>
+        ${s === RESERVATION_STATUS.confirmed ? `<button type="button" class="tp-btn line sm" data-book-act="no-show" data-id="${reservation.id}"><span>No-show</span></button>` : ''}
         ${!terminal && s !== RESERVATION_STATUS.pending ? `<button type="button" class="tp-btn line sm" data-book-act="cancel" data-id="${reservation.id}"><i data-lucide="ban"></i><span>Release</span></button>` : ''}
         ${s === RESERVATION_STATUS.pending ? `<button type="button" class="tp-btn line sm" data-book-act="decline" data-id="${reservation.id}"><i data-lucide="ban"></i><span>Decline</span></button>` : ''}
       </span>
@@ -626,8 +519,8 @@ function docketDetail(reservation) {
   const details = getReservationDetails(reservation.id)
   const order = getReservationMealOrder(reservation.id)
   const tables = getTables()
-  const lines = order?.lines || []
-  const total = lines.reduce((sum, line) => sum + Number(line.price || 0) * Number(line.quantity || 0), 0)
+  const lines = order?.items || []
+  const total = lines.reduce((sum, line) => sum + Number(line.price || 0) * Number(line.qty || 0), 0)
 
   return `
     <div class="tp-docket">
@@ -636,13 +529,13 @@ function docketDetail(reservation) {
         ${lines.length ? `
           <ul>
             ${lines.map((line) => `
-              <li><b>${escape(line.name)}</b> × ${line.quantity}<small>${money(line.price)} each</small></li>
+              <li><b>${escape(line.name)}</b> × ${line.qty}<small>${money(line.price)} each</small></li>
             `).join('')}
           </ul>
           <div class="tp-total"><span>Pre-order total</span><span>${money(total)}</span></div>
         ` : '<p class="tp-section-note" style="margin-top:0">No pre-order — the table orders when seated.</p>'}
         <h4 style="margin-top:16px">Notes</h4>
-        <p style="font-size:13px">${escape(details?.reservation?.notes || 'None left by the guest.')}</p>
+        <p style="font-size:13px">${escape(details?.reservation?.notes || 'None left by the guest.')}</p>${reservation.dietary ? `<p class="os-allergy" style="margin-top:12px"><i data-lucide="alert-triangle"></i>${escape(reservation.dietary)}</p>` : ''}
       </div>
       <div>
         <h4>The arrangement</h4>
@@ -837,16 +730,13 @@ function tableLine(table) {
 function cartePanel() {
   const items = getMenuItems()
   return `
-    ${panelHead('The carte', 'Kitchen <em>ledger.</em>', 'Every dish, price and dietary note the site and the pre-order system read. Changes take effect immediately.', `
+    ${panelHead('The carte', 'A little <em>good taste.</em>', 'Every dish, price and dietary note the site and the pre-order system read. Changes take effect immediately.', `
       <button type="button" class="tp-btn orange" id="tp-add-dish"><i data-lucide="plus"></i><span>Add dish</span></button>
     `)}
     </div>
 
-    ${items.length ? `
-      <div class="tp-ledger">
-        ${items.map((item, index) => dishLine(item, index)).join('')}
-      </div>
-    ` : '<p class="tp-empty">The carte is empty. Add the first dish to open service.</p>'}
+    <div class="os-menu-toolbar"><label class="os-menu-search"><i data-lucide="search"></i><input id="tp-menu-search" type="search" aria-label="Search menu dishes" placeholder="Find a dish, an ingredient…" value="${escape(menuQuery)}"></label><div class="tp-seg" aria-label="Filter dishes by service">${[['all','Everything'],['breakfast','Morning'],['lunch','Midday'],['dinner','Evening'],['drinks','Cellar']].map(([id,label])=>`<button data-menu-category="${id}" aria-pressed="${menuCategory===id}" class="${menuCategory===id?'is-active':''}">${label}</button>`).join('')}</div><span id="tp-menu-tally" aria-live="polite"></span></div>
+    <div class="os-menu-studio">${items.map((item,index) => dishLine(item,index)).join('')}</div><p class="tp-empty" id="tp-menu-empty" hidden>No dishes match this view. Try another ingredient or service.</p>
   `
 }
 
@@ -854,7 +744,7 @@ function dishLine(item, index) {
   const diet = Array.isArray(item.diet) ? item.diet.map((tag) => `<span class="tp-diet-mini">${escape(tag)}</span>`).join('') : ''
   const service = item.category === 'breakfast' ? 'Morning' : item.category === 'lunch' ? 'Midday' : item.category === 'drinks' ? 'Cellar' : 'Evening'
   return `
-    <div class="tp-dish-line">
+    <article class="tp-dish-line" data-menu-name="${escape(`${item.name} ${item.description || ''}`.toLowerCase())}" data-menu-service="${escape(item.category)}">
       <span class="tp-index">${String(index + 1).padStart(2, '0')}</span>
       <img src="${escape(item.image || '/images/hero-pasta.jpg')}" alt="" loading="lazy">
       <span class="tp-d-what"><span class="tp-d-name">${escape(item.name)}</span><span class="tp-d-desc">${escape(item.description || '')}</span></span>
@@ -864,7 +754,7 @@ function dishLine(item, index) {
         <button type="button" class="tp-btn line sm" data-dish-edit="${escape(item.id)}"><i data-lucide="pencil"></i><span>Edit</span></button>
         <button type="button" class="tp-btn line sm" data-dish-delete="${escape(item.id)}"><i data-lucide="trash-2"></i><span>Remove</span></button>
       </span>
-    </div>
+    </article>
   `
 }
 
@@ -895,7 +785,7 @@ function lettersPanel() {
           ${subs.map((sub, index) => `
             <div class="tp-rule-row">
               <span class="tp-index" style="font-size:inherit">${String(index + 1).padStart(2, '0')}</span>
-              <span class="tp-r-name">${escape(sub.email)}<small>Since ${escape(formatDateShort(String(sub.since || '').slice(0, 10)))}</small></span>
+              <span class="tp-r-name">${escape(sub.email)}<small>Since ${escape(formatDateShort(String(sub.createdAt || sub.since || '').slice(0, 10)))}</small></span>
               <span class="tp-r-now">${stamp('On the list')}</span>
             </div>
           `).join('')}
@@ -920,6 +810,7 @@ function letterRow(letter, index) {
       <div class="tp-letter-side"><b>Party</b>${escape(letter.partySize || '—')}${letter.date ? `<br>${escape(letter.date)} ${escape(letter.window || '')}` : ''}</div>
       <span>${stamp(INQUIRY_STATUS[s] || s, s === 'new' ? 'pending' : s === 'answered' ? 'orange' : 'dim')}</span>
       <span class="tp-row-actions">
+        <button type="button" class="tp-btn line sm" data-letter-reply="${escape(letter.reference)}"><i data-lucide="mail"></i><span>Reply in app</span></button>
         ${s === 'new' ? `<button type="button" class="tp-btn orange sm" data-letter-act="answered" data-ref="${escape(letter.reference)}"><i data-lucide="check"></i><span>Mark answered</span></button>` : ''}
         ${s !== 'closed' ? `<button type="button" class="tp-btn line sm" data-letter-act="closed" data-ref="${escape(letter.reference)}"><span>Close</span></button>` : ''}
         ${s !== 'new' ? `<button type="button" class="tp-btn line sm" data-letter-act="new" data-ref="${escape(letter.reference)}"><i data-lucide="rotate-ccw"></i><span>Reopen</span></button>` : ''}
@@ -1101,7 +992,7 @@ function housePanel() {
           ${HOUSE_RULES.map(([key, name, note]) => `
             <div class="tp-rule-row">
               <span class="tp-r-name">${name}<small>${note}</small></span>
-              <label class="tp-label"><input type="number" name="${key}" value="${Number(settings[key])}" min="0" step="1"></label>
+              <label class="tp-label"><input type="number" name="${key}" aria-label="${escape(name)}" value="${Number(settings[key])}" min="0" step="1"></label>
               <span class="tp-r-now">Now ${escape(String(settings[key]))}</span>
             </div>
           `).join('')}
@@ -1172,10 +1063,12 @@ function housePanel() {
    MODALS
    ========================================================================= */
 
+let modalOpener = null
 function openModal(html) {
+  modalOpener = document.activeElement
   const holder = root.querySelector('#tp-modal-root')
   holder.innerHTML = `
-    <div class="tp-modal" role="dialog" aria-modal="true">
+    <div class="tp-modal" role="dialog" aria-modal="true" aria-label="Restaurant editor">
       <div class="tp-modal-backdrop" data-modal-close></div>
       <div class="tp-sheet">${html}</div>
     </div>
@@ -1193,6 +1086,7 @@ function openModal(html) {
 
 function closeModal() {
   root.querySelector('#tp-modal-root').innerHTML = ''
+  if (modalOpener?.isConnected) modalOpener.focus()
 }
 
 /* ------------------------------------------------------------- dish modal */
@@ -1241,9 +1135,11 @@ function dishModal(id) {
       </label>
       <label class="tp-label">Photograph
         <select name="image">
+          ${d.image && !IMAGES.some(([value])=>value===d.image) ? `<option value="${escape(d.image)}" selected>Current photograph</option>` : ''}
           ${IMAGES.map(([value, label]) => `<option value="${escape(value)}" ${d.image === value ? 'selected' : ''}>${label}</option>`).join('')}
         </select>
       </label>
+      <label class="tp-label os-upload-zone">Or upload a dish photograph<input type="file" id="tp-dish-photo" accept="image/jpeg,image/png,image/webp,image/avif"><span id="tp-dish-photo-status" role="status"></span></label>
       <fieldset>
         <legend class="tp-label" style="margin-bottom:8px">Dietary notes</legend>
         <div style="display:flex;gap:18px;flex-wrap:wrap">
@@ -1259,6 +1155,20 @@ function dishModal(id) {
     </form>
   `)
 
+  root.querySelector('#tp-dish-photo').addEventListener('change', async event => {
+    const form = root.querySelector('#tp-dish-form')
+    const button = form.querySelector('[type="submit"]')
+    const status = form.querySelector('#tp-dish-photo-status')
+    if (!event.target.files?.[0]) return
+    button.disabled = true
+    status.textContent = 'Preparing photograph…'
+    try {
+      const image = await prepareDashboardPhoto(event.target.files[0])
+      form.elements.image.add(new Option('Uploaded photograph',image,true,true))
+      status.textContent = 'Photograph ready to save.'
+    } catch(error) { status.textContent = error.message }
+    finally { button.disabled = false }
+  })
   root.querySelector('#tp-dish-form').addEventListener('submit', (event) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -1449,7 +1359,7 @@ function editorHTML() {
       <div class="tp-form-grid">
         <label class="tp-label">Lead photograph<small>Required before publishing</small>
           <select name="image">
-            <option value="">None yet</option>
+            <option value="">None yet</option>${d.image?.startsWith('data:image/') ? `<option value="${escape(d.image)}" selected>Uploaded photograph</option>` : ''}
             ${JOURNAL_IMAGE_PRESETS.map((preset) => `<option value="${escape(preset.url)}" ${d.image === preset.url ? 'selected' : ''}>${escape(preset.label)}</option>`).join('')}
           </select>
         </label>
@@ -1457,6 +1367,7 @@ function editorHTML() {
           <input name="caption" maxlength="220" value="${escape(d.caption || '')}">
         </label>
       </div>
+      <label class="tp-label os-upload-zone">Or bring your own photograph<small>JPEG, PNG, WebP or AVIF · up to 12 MB · resized on this device</small><input id="tp-photo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/avif"><span id="tp-photo-status" role="status"></span></label>
       <label class="tp-label">Opening paragraphs<small>Separate paragraphs with an empty line</small>
         <textarea name="body" rows="6" placeholder="The fire is lit at half past three…">${escape(d.body || '')}</textarea>
       </label>
@@ -1600,7 +1511,10 @@ function postModal(id) {
 function bind() {
   root.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => show(btn.dataset.go)))
 
-  root.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => show(btn.dataset.nav)))
+  root.querySelectorAll('[data-nav]').forEach((btn) => { btn.onclick = () => show(btn.dataset.nav) })
+  root.querySelectorAll('[data-book-details]').forEach(btn => btn.addEventListener('click', () => { bookTab = 'bookings'; show('book') }))
+  root.querySelectorAll('[data-day-view]').forEach(btn => btn.addEventListener('click', () => { bookFilters.date = btn.dataset.dayView; bookFilters.scope = 'all'; show('book') }))
+  root.querySelectorAll('[data-kitchen]').forEach(btn => btn.addEventListener('click', () => { bookTab = 'kitchen'; show('book') }))
 
   /* ---- service quick actions ---- */
   root.querySelectorAll('[data-quick]').forEach((btn) => {
@@ -1618,6 +1532,14 @@ function bind() {
     })
   })
 
+  root.querySelector('#tp-book-clear')?.addEventListener('click', () => { Object.assign(bookFilters, {query:'',status:'all',scope:'upcoming',date:''}); show('book') })
+  root.querySelector('#tp-book-csv')?.addEventListener('click', () => {
+    // Prefix formula-like cells so spreadsheet apps treat guest input as text.
+    const cell = value => '"' + String(value ?? '').replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"'
+    const rows = [['Reference','Guest','Email','Date','Time','Party','Table','Status','Kitchen','Payment'], ...computeBookList().map(r=>[r.reference,r.guest?.name,r.guest?.email,r.date,r.time,r.partySize,r.tableName,r.status,r.kitchenStatus,r.paymentStatus])]
+    downloadFile(`flavoro-bookings-${todayISO()}.csv`, '\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8')
+    toast('The current booking view has been exported.')
+  })
   /* ---- the book ---- */
   root.querySelectorAll('[data-book-tab]').forEach((btn) => btn.addEventListener('click', () => {
     bookTab = btn.dataset.bookTab
@@ -1665,6 +1587,10 @@ function bind() {
         } else if (act === 'complete') {
           setReservationStatus(id, RESERVATION_STATUS.completed, { actor: 'admin' })
           toast('Service completed. The table is released.')
+        } else if (act === 'no-show') {
+          if (!confirm('Mark this guest as a no-show and release their table?')) return
+          setReservationStatus(id, RESERVATION_STATUS.no_show, { actor: 'admin' })
+          toast('Marked as a no-show. The table is released.')
         } else if (act === 'cancel') {
           if (!confirm('Release this table back to the book? The guest is told in their dashboard.')) return
           cancelReservation(id, { actor: 'admin', reason: 'Released by the house' })
@@ -1698,6 +1624,7 @@ function bind() {
     try {
       setKitchenStatus(sel.dataset.bookKitchen, sel.value, { actor: 'admin' })
       toast('Kitchen status updated.')
+      if (bookTab === 'kitchen') show('book')
     } catch (error) { fail(error) }
   }))
   root.querySelectorAll('[data-book-pay]').forEach((sel) => sel.addEventListener('change', () => {
@@ -1768,6 +1695,24 @@ function bind() {
   }))
 
   /* ---- the carte ---- */
+  const filterMenu = () => {
+    let visible = 0
+    root.querySelectorAll('[data-menu-name]').forEach(card => {
+      card.hidden = !(card.dataset.menuName.includes(menuQuery.toLowerCase()) && (menuCategory === 'all' || card.dataset.menuService === menuCategory))
+      if (!card.hidden) visible++
+    })
+    const tally = root.querySelector('#tp-menu-tally')
+    if (tally) tally.textContent = `${visible} dishes`
+    const empty = root.querySelector('#tp-menu-empty')
+    if (empty) empty.hidden = visible > 0
+  }
+  root.querySelector('#tp-menu-search')?.addEventListener('input', event => { menuQuery = event.target.value; filterMenu() })
+  root.querySelectorAll('[data-menu-category]').forEach(button => button.addEventListener('click', () => {
+    menuCategory = button.dataset.menuCategory
+    root.querySelectorAll('[data-menu-category]').forEach(btn => { const active = btn.dataset.menuCategory === menuCategory; btn.classList.toggle('is-active',active); btn.setAttribute('aria-pressed', String(active)) })
+    filterMenu()
+  }))
+  filterMenu()
   root.querySelector('#tp-add-dish')?.addEventListener('click', () => dishModal())
   root.querySelectorAll('[data-dish-edit]').forEach((btn) => btn.addEventListener('click', () => dishModal(btn.dataset.dishEdit)))
   root.querySelectorAll('[data-dish-delete]').forEach((btn) => btn.addEventListener('click', () => {
@@ -1788,6 +1733,15 @@ function bind() {
     } catch (error) { fail(error) }
   }))
 
+  root.querySelectorAll('[data-letter-reply]').forEach(btn => btn.addEventListener('click', () => {
+    const letter = listInquiries().find(l => l.reference === btn.dataset.letterReply)
+    if (!letter) return
+    openModal(`<div class="tp-sheet-head"><div><span class="tp-tab">${escape(letter.reference)}</span><h2>A note to ${escape(letter.name)}</h2></div><button class="tp-x" data-modal-x aria-label="Close"><i data-lucide="x"></i></button></div><p class="ux-muted" style="margin-bottom:20px">${escape(letter.message)}</p><form id="tp-reply-form" class="tp-form"><label class="tp-label">Your response<textarea name="reply" required minlength="2" maxlength="300" rows="4">${escape(letter.statusNote || '')}</textarea><small>Visible in this guest’s local dashboard. No email is sent.</small></label><button class="tp-btn orange" type="submit">Save reply & mark answered</button></form>`)
+    root.querySelector('#tp-reply-form').addEventListener('submit', event => {
+      event.preventDefault()
+      try { setInquiryStatus(letter.reference, 'answered', {note:event.currentTarget.elements.reply.value}); closeModal(); show('letters'); toast('Reply saved to the guest’s requests.') } catch(error) { fail(error) }
+    })
+  }))
   /* ---- journal ---- */
   root.querySelector('#tp-new-post')?.addEventListener('click', () => {
     journalEditing = blankDraft()
@@ -1962,21 +1916,20 @@ function bind() {
     resetAllData()
     openDockets.clear()
     toast('The seed ledgers are back.')
-    show('service')
+    show(location.hash.slice(1) || 'service')
   })
 }
 
 /* Filter inputs keep focus: only the ledger is redrawn. */
 function refreshLedgerOnly() {
-  const ledger = root.querySelector('#tp-book-ledger')
-  const holder = root.querySelector('.tp-section .tp-ledger')?.parentElement
-  const section = root.querySelectorAll('.tp-section')[0]
-  const target = section?.querySelector('.tp-ledger') ? section : null
-  if (!target) { show('book'); return }
+  const target = root.querySelector('#tp-book-results')
+  if (!target) return
   const list = computeBookList()
   target.innerHTML = list.length
     ? `<div class="tp-ledger" id="tp-book-ledger">${list.map((reservation, index) => docketRow(reservation, index)).join('')}</div>`
     : '<p class="tp-empty">No bookings match this view. Widen the scope or clear the filters.</p>'
+  const tally = root.querySelector('#tp-book-tally')
+  if (tally) tally.textContent = `${list.length} ${list.length === 1 ? 'entry' : 'entries'} shown`
   drawIcons()
   bindBookLedger()
 }
@@ -2018,6 +1971,10 @@ function bindBookLedger() {
         } else if (act === 'complete') {
           setReservationStatus(id, RESERVATION_STATUS.completed, { actor: 'admin' })
           toast('Service completed. The table is released.')
+        } else if (act === 'no-show') {
+          if (!confirm('Mark this guest as a no-show and release their table?')) return
+          setReservationStatus(id, RESERVATION_STATUS.no_show, { actor: 'admin' })
+          toast('Marked as a no-show. The table is released.')
         } else if (act === 'cancel') {
           if (!confirm('Release this table back to the book? The guest is told in their dashboard.')) return
           cancelReservation(id, { actor: 'admin', reason: 'Released by the house' })
@@ -2051,6 +2008,7 @@ function bindBookLedger() {
     try {
       setKitchenStatus(sel.dataset.bookKitchen, sel.value, { actor: 'admin' })
       toast('Kitchen status updated.')
+      if (bookTab === 'kitchen') show('book')
     } catch (error) { fail(error) }
   }))
   root.querySelectorAll('[data-book-pay]').forEach((sel) => sel.addEventListener('change', () => {
@@ -2063,6 +2021,23 @@ function bindBookLedger() {
 
 function bindEditor() {
   const sheet = root.querySelector('#tp-modal-root .tp-sheet')
+  sheet.querySelector('#tp-photo-upload')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const status = sheet.querySelector('#tp-photo-status')
+    const buttons = [...sheet.querySelectorAll('#tp-save-draft, #tp-publish-post')]
+    buttons.forEach(btn => btn.disabled = true)
+    status.textContent = 'Preparing photograph…'
+    try {
+      const image = await prepareDashboardPhoto(file)
+      const select = sheet.querySelector('[name="image"]')
+      const option = new Option(file.name, image, true, true)
+      select.add(option)
+      journalEditing.image = image
+      status.textContent = 'Photograph ready. Save or publish to keep it.'
+    } catch(error) { status.textContent = error.message }
+    finally { buttons.forEach(btn => btn.disabled = false) }
+  })
   sheet.querySelector('#tp-add-chapter')?.addEventListener('click', () => {
     readEditor()
     journalEditing.sections.push({ heading: '', body: '' })
@@ -2161,5 +2136,7 @@ const PANELS = {
   house: housePanel,
 }
 
-shell()
-show('service')
+if (isSignedIn('admin')) {
+  shell()
+  show(location.hash.slice(1) || 'service')
+}

@@ -1,7 +1,7 @@
 /**
  * Flavoro Guest Club — the user dashboard.
  *
- * Everything here is flat, editorial, and wired to the same data the rest of
+ * The floating-dock workspace is wired to the same data the rest of
  * the site writes: reservations, the order bag, saved dishes, taste notes,
  * concierge requests, the dispatch letter, journal dispatches, house notices
  * and the service clock from the contact page. No fake telemetry — every
@@ -9,6 +9,8 @@
  */
 
 import './user-dashboard.css'
+import './dashboard-os.css'
+import { initDashboardOS, downloadFile, reservationCalendar } from './dashboard-os.js'
 import { gsap } from 'gsap'
 import {
   ArrowUpRight,
@@ -77,10 +79,10 @@ import {
   listDispatchSubscribers,
   listInquiries,
   subscribeToDispatch,
+  saveInquiry,
   unsubscribeFromDispatch,
 } from './data/inquiries.js'
 import { getPublishedPosts } from './data/journal-store.js'
-import { exportSnapshot } from './data/store.js'
 import { formatDateCompact, formatDateLong, formatTime12, relativeTimeLabel, todayISO } from './data/datetime.js'
 import { getServiceStatus } from './data/contact.js'
 import { articles } from './data/journal.js'
@@ -183,15 +185,20 @@ function addToBag(dish) {
 
 const NAV = [
   ['home', 'home', 'Home'],
-  ['tables', 'calendar-days', 'Tables'],
+  ['tables', 'calendar-days', 'My tables'],
   ['saved', 'heart', 'Saved'],
   ['bag', 'shopping-bag', 'Bag'],
-  ['requests', 'message-square', 'Requests'],
+  ['requests', 'message-square', 'Concierge'],
   ['account', 'user-round', 'Account'],
 ]
 
 let current = 'home'
 let expandedReservation = null
+
+function myInquiries() {
+  const email = String(getProfile().email || '').trim().toLowerCase()
+  return listInquiries().filter(i => String(i.email || '').trim().toLowerCase() === email)
+}
 
 function customer() {
   return getCurrentCustomer()
@@ -199,6 +206,7 @@ function customer() {
 
 function unreadNotifications() {
   const who = customer()?.id
+  if (!who) return 0
   return (
     getUnreadCount({ audience: 'customer', customerId: who }) +
     getUnreadCount({ audience: 'guest', customerId: who })
@@ -276,47 +284,22 @@ function shell() {
       return n || ''
     }
     if (panel === 'requests') {
-      const open = listInquiries().filter((i) => i.status === 'new').length
+      const open = myInquiries().filter((i) => i.status === 'new').length
       return open || ''
     }
     return ''
   }
 
   root.innerHTML = `
-  <header class="ux-topbar">
-    <a class="ux-brand" href="/index.html" aria-label="Flavoro — back to the website">
-      <span class="ux-brand-mark">${icon('flame')}</span>
-      <span class="ux-brand-text"><b>Flavoro</b><small>Guest Club</small></span>
-    </a>
-
-    <p class="ux-service" id="ux-service">
-      <span class="ux-service-dot ${service.label === 'Open now' ? 'is-open' : ''}" aria-hidden="true"></span>
-      <b>${escape(service.label)}</b>
-      <span class="ux-service-detail">${escape(service.detail)}</span>
-    </p>
-
-    <div class="ux-topbar-actions">
-      <button type="button" class="ux-bell" id="bell-btn" aria-label="Notifications${unread ? `, ${unread} unread` : ''}" aria-haspopup="dialog" aria-expanded="false">
-        ${icon('bell')}
-        ${unread ? `<span class="ux-bell-count">${unread}</span>` : ''}
-      </button>
-      <div class="ux-identity">
-        <span class="ux-avatar" aria-hidden="true">${escape((firstName()[0] || 'G').toUpperCase())}</span>
-        <span class="ux-identity-name">${escape(firstName())}</span>
-        <button type="button" class="ux-signout" data-signout>Sign out</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="ux-main" id="ux-main" tabindex="-1"></main>
+  <a class="os-skip" href="#ux-main">Skip to content</a><main class="ux-main" id="ux-main" tabindex="-1"></main>
 
   <nav class="ux-rail-wrap" aria-label="Guest Club sections">
-    <div class="ux-rail" id="ux-dock" role="menubar">
+    <div class="ux-rail" id="ux-dock">
       ${NAV.map(
         ([id, ic, label]) => {
           const count = badge(id)
           return `
-        <button type="button" role="menuitem" class="ux-rail-item ${current === id ? 'is-active' : ''}"
+        <button type="button" class="ux-rail-item ${current === id ? 'is-active' : ''}"
           data-nav="${id}" aria-label="${label}${count ? `, ${count}` : ''}" ${current === id ? 'aria-current="page"' : ''}>
           ${icon(ic)}
           <span class="ux-rail-label">${label}${count ? `<b class="ux-rail-count">${count > 9 ? '9+' : count}</b>` : ''}</span>
@@ -324,14 +307,12 @@ function shell() {
         },
       ).join('')}
       <span class="ux-rail-gap" aria-hidden="true"></span>
-      <a class="ux-rail-item" href="/index.html" aria-label="Return to the website">
-        ${icon('arrow-up-right')}
-        <span class="ux-rail-label">Website</span>
-      </a>
+      <button type="button" class="ux-rail-item os-dock-utility" id="bell-btn" aria-label="Notifications${unread ? `, ${unread} unread` : ''}" aria-haspopup="dialog" aria-expanded="false">${icon('bell')}${unread ? `<span class="ux-bell-count">${unread}</span>` : ''}<span>Updates</span></button>
+      <a class="ux-rail-item os-dock-utility" href="/index.html" aria-label="Return to website">${icon('arrow-up-right')}<span>Website</span></a>
     </div>
   </nav>
 
-  <aside class="ux-notif-panel" id="notif-panel" role="dialog" aria-modal="false" aria-label="Notifications" aria-hidden="true">
+  <aside class="ux-notif-panel" id="notif-panel" role="dialog" aria-modal="true" aria-label="Notifications" aria-hidden="true">
     <div class="ux-notif-head">
       <h2>Notifications</h2>
       <button type="button" class="ux-icon-btn" id="notif-close" aria-label="Close notifications">${icon('x')}</button>
@@ -343,25 +324,14 @@ function shell() {
   <div class="ux-toast" role="status" aria-live="polite"></div>
   `
 
-  root.querySelector('[data-signout]').addEventListener('click', () => {
-    logout('user')
-    location.replace('/pages/login.html')
-  })
-
   root.querySelector('#bell-btn').addEventListener('click', openNotifications)
   root.querySelector('#notif-close').addEventListener('click', closeNotifications)
   root.querySelector('#notif-scrim').addEventListener('click', closeNotifications)
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return
-    if (root.querySelector('#notif-panel')?.classList.contains('is-open')) closeNotifications()
-  })
 
-  root.querySelectorAll('[data-nav]').forEach((button) => {
-    button.addEventListener('click', () => show(button.dataset.nav))
-  })
 
   bindDockKeys()
   drawIcons()
+  initDashboardOS(root)
 }
 
 /* Rail keyboard support: arrows move between items, Home/End jump. */
@@ -445,6 +415,7 @@ function refreshBell() {
   const unread = unreadNotifications()
   const bell = root.querySelector('#bell-btn')
   if (!bell) return
+  bell.setAttribute('aria-label', `Notifications${unread ? `, ${unread} unread` : ''}`)
   const existing = bell.querySelector('.ux-bell-count')
   const label = unread > 9 ? '9+' : String(unread)
   if (unread && existing) existing.textContent = label
@@ -477,6 +448,7 @@ function closeNotifications() {
 
 function show(panel) {
   current = NAV.some(([id]) => id === panel) ? panel : 'home'
+  history.replaceState(null, '', `${location.pathname}${location.search}#${current}`)
   shell()
   const main = root.querySelector('#ux-main')
   main.innerHTML = panels[current]()
@@ -515,157 +487,28 @@ function pageHead(eyebrow, title, emphasis, intro, actions = '') {
 /* ------------------------------------------------------------------- home */
 
 function homePanel() {
-  const profile = getProfile()
-  const favorites = getFavorites()
+  const next = upcomingReservations()[0]
   const menu = getMenu()
-  const upcoming = upcomingReservations()
-  const next = upcoming[0]
-  const bag = bagCount()
-  const inquiries = listInquiries()
-  const openInquiries = inquiries.filter((i) => i.status === 'new').length
+  const saved = getFavorites().map(id=>menu.find(d=>d.id===id)).filter(Boolean)
+  const dishes = [...saved, ...menu.filter(d => !saved.some(s=>s.id===d.id))].slice(0,3)
+  const published = getPublishedPosts()[0]
+  const [slug, article] = Object.entries(articles)[0]
+  const story = published ? {title:published.title, image:published.image, href:`/pages/dispatch.html?slug=${encodeURIComponent(published.slug)}`} : {title:article.title, image:article.image, href:`/pages/dispatch.html?slug=${encodeURIComponent(slug.replace(/^journal-/,''))}`}
   const notice = getUpdate()
-  const savedPairing = favorites.map((id) => menu.find((d) => d.id === id)).find((d) => d && d.pairing)
-
-  /* Journal reading list: studio-published dispatches first, the static
-     issue as fallback, rendered to one shape. */
-  const published = getPublishedPosts().slice(0, 2).map((post) => ({
-    href: `/pages/dispatch.html?slug=${encodeURIComponent(String(post.slug || '').replace(/^journal-/, ''))}`,
-    image: post.image,
-    meta: [post.strandLabel, post.publishedAt ? formatDateCompact(String(post.publishedAt).slice(0, 10)) : ''].filter(Boolean).join(' · '),
-    title: post.title,
-    by: post.author,
-  }))
-  const staticDispatches = Object.entries(articles).slice(0, 2).map(([slug, a]) => ({
-    href: `/pages/dispatch.html?slug=${encodeURIComponent(slug.replace(/^journal-/, ''))}`,
-    image: a.image,
-    meta: String(a.eyebrow || '').replace(/&amp;/g, '&'),
-    title: a.title,
-    by: a.author,
-  }))
-  const posts = published.length ? published : staticDispatches
-
-  const runline = [
-    { text: upcoming.length ? `${upcoming.length} ${upcoming.length === 1 ? 'table' : 'tables'} coming` : 'no table booked', target: 'tables' },
-    { text: favorites.length ? `${favorites.length} ${favorites.length === 1 ? 'dish' : 'dishes'} saved` : 'nothing saved yet', target: 'saved' },
-    { text: bag ? `${bag} ${bag === 1 ? 'item' : 'items'} packed` : 'bag empty', target: 'bag' },
-    { text: openInquiries ? `${openInquiries} awaiting reply` : inquiries.length ? 'all answered' : 'no requests', target: 'requests' },
-  ]
-
+  const service = serviceLine()
   return `
-  ${pageHead('Guest Club — ' + todayLabel(), `${greeting()}, {}`, escape(firstName()) + '.', 'Your tables, saved dishes and requests — kept in this browser.')}
-
-  <p class="ux-runline" aria-label="Your summary">
-    ${runline
-      .map(
-        (part, index) =>
-          `${index ? '<span class="ux-run-gap" aria-hidden="true">·</span>' : ''}<button type="button" class="ux-run-part" data-nav="${part.target}"><b>${escape(part.text)}</b></button>`,
-      )
-      .join('')}
-  </p>
-
-  ${
-    next
-      ? `
-  <section class="ux-open-page" aria-label="Your next table">
-    <div class="ux-open-lead">
-      <p class="ux-tab">Your next table</p>
-      <p class="ux-open-time">${escape(formatTime12(next.time))}</p>
-      <p class="ux-open-date">${escape(formatDateCompact(next.date))}</p>
-      <p class="ux-open-ref">${escape(next.reference)}</p>
-    </div>
-    <div class="ux-open-body">
-      <div class="ux-open-stamp">${statusChip(next.status)}</div>
-      <h2>${escape(next.experience || 'Dinner at Flavoro')}</h2>
-      <dl class="ux-open-lines">
-        <div><dt>Party</dt><dd>${Number(next.partySize)} guests</dd></div>
-        <div><dt>Room</dt><dd>${escape(next.zoneName)}</dd></div>
-        <div><dt>Table</dt><dd>${escape(next.tableName || 'Assigned on the evening')}</dd></div>
-      </dl>
-      ${next.notes || next.occasion || next.dietary ? `<p class="ux-next-note">${escape([next.occasion, next.dietary, next.notes].filter(Boolean).join(' · '))}</p>` : ''}
-      <div class="ux-btn-row">
-        <a class="ux-btn solid" href="/pages/reservations.html?manage=${encodeURIComponent(next.id)}">${icon('pencil')}<span>Modify</span></a>
-        <a class="ux-btn ghost" href="/pages/reservations.html?repeat=${encodeURIComponent(next.id)}">${icon('rotate-ccw')}<span>Book again</span></a>
-        <a class="ux-btn ghost" href="/pages/reservation-confirmation.html?id=${encodeURIComponent(next.id)}&code=${encodeURIComponent(next.reference)}">${icon('arrow-up-right')}<span>Confirmation</span></a>
-      </div>
-    </div>
-  </section>`
-      : `
-  <p class="ux-empty"><b>Nothing booked yet.</b> Evenings run Wednesday to Sunday — <a class="ux-link" href="/pages/reservations.html">pick a sitting</a> and we will hold the table in this browser.</p>
-  `
-  }
-
-  ${
-    bag
-      ? `
-  <section class="ux-strip-card" aria-label="Order bag">
-    <div class="ux-strip-copy">
-      ${icon('shopping-bag')}
-      <p><b>${bag} item${bag === 1 ? '' : 's'}</b> in your bag — ${money(bagSubtotal())} so far.</p>
-    </div>
-    <button type="button" class="ux-btn ghost" data-nav="bag"><span>Review bag</span>${icon('chevron-right')}</button>
-  </section>`
-      : ''
-  }
-
-  ${
-    notice && notice.enabled
-      ? `
-  <section class="ux-strip-card" aria-label="Notice from the house">
-    <div class="ux-strip-copy">
-      ${icon('flame')}
-      <p><b>${escape(notice.title)}</b> ${escape(notice.message)}</p>
-    </div>
-    ${notice.buttonLabel && notice.buttonUrl ? `<a class="ux-btn ghost" href="${escape(notice.buttonUrl)}"><span>${escape(notice.buttonLabel)}</span>${icon('arrow-up-right')}</a>` : ''}
-  </section>`
-      : ''
-  }
-
-  ${
-    savedPairing
-      ? `
-  <section class="ux-pairing">
-    <div class="ux-pairing-head">
-      <p class="ux-eyebrow">From the cellar</p>
-      <h2>Because you saved ${escape(savedPairing.name)}.</h2>
-    </div>
-    <div class="ux-pairing-card">
-      ${icon('wine')}
-      <p>${escape(savedPairing.pairing)}</p>
-    </div>
-  </section>`
-      : ''
-  }
-
-  ${
-    posts.length
-      ? `
-  <section class="ux-home-journal" aria-label="Latest from the journal">
-    <div class="ux-section-row">
-      <p class="ux-eyebrow">The Journal</p>
-      <a class="ux-link" href="/pages/blog.html">All dispatches ${icon('arrow-up-right')}</a>
-    </div>
-    <div class="ux-post-grid">
-      ${posts
-        .map(
-          (post) => `
-        <a class="ux-post" href="${escape(post.href)}">
-          <img src="${escape(post.image)}" alt="" loading="lazy">
-          <div>
-            <p class="ux-post-meta">${escape(post.meta)}</p>
-            <h3>${escape(post.title)}</h3>
-            <span class="ux-post-by">By ${escape(post.by)}</span>
-          </div>
-        </a>`,
-        )
-        .join('')}
-    </div>
-  </section>`
-      : ''
-  }
-  `
+  <div class="os-mast"><span class="os-wordmark">${icon('flame')} flavoro<span class="os-mast-divider"></span><small>YOUR PLACE AT THE TABLE</small></span><span class="os-date">${escape(todayLabel())}<span class="os-local">The Guest Club</span></span></div>
+  <section class="os-guest-intro"><div><div class="os-eyebrow"><span class="os-live-dot"></span> GOOD FOOD. BETTER COMPANY.</div><h1>Make yourself<br><em>at home, ${escape(firstName())}.</em></h1><p>A familiar seat. Something new on the menu.<br>A little time, very well spent.</p></div><a class="os-button dark" href="/pages/reservations.html">Find your next evening ${icon('arrow-up-right')}</a></section>
+  <div class="os-guest-hero">
+    <div class="os-guest-photo"><img src="/images/hero-pasta.jpg" alt="Fire-grilled herb chicken with fresh pasta, finished in the Flavoro kitchen"><div class="os-photo-caption"><span>FROM OUR KITCHEN, WITH LOVE</span><span>SEASONAL / SLOW / SOULFUL</span></div><div class="os-guest-photo-copy"><span class="os-eyebrow">A SEAT. A PLATE. A FEELING.</span><h2>Some things are<br>better <em>shared.</em></h2><a href="/pages/menu.html" class="os-photo-link">Discover what’s cooking ${icon('arrow-up-right')}</a></div></div>
+    <section class="os-reservation-pass"><div class="os-pass-head"><span class="os-eyebrow">${next ? 'YOUR NEXT EVENING' : 'AN OPEN INVITATION'}</span>${icon('calendar-days')}</div><span class="os-pass-number">${next ? escape(formatDateCompact(next.date)) : 'A table for you.'}</span><h2>${next ? escape(formatTime12(next.time)) : 'We’ve saved<br>the feeling.'}</h2><p>${next ? escape(next.experience || 'An evening at Flavoro') : 'All that’s missing is you. Gather your people; we’ll take care of the rest.'}</p><div class="os-pass-details"><div><span>${next ? 'THE COMPANY' : 'THE SETTING'}</span><b>${next ? `${next.partySize} guests` : 'Fire, warmth & good company'}</b></div><div><span>${next ? 'YOUR SEAT' : 'YOUR PREFERRED SEAT'}</span><b>${escape(next ? next.zoneName || next.tableName || 'Dining room' : getProfile().seating || 'A place by the hearth')}</b></div></div><div class="os-pass-tear"><span></span><i></i><span></span></div><div class="os-pass-bottom">${next ? `${statusChip(next.status)}<span class="os-ref">${escape(next.reference)}</span>` : `<span class="os-live-dot"></span><span>${escape(service.label)}</span><span class="os-ref">FLAVORO</span>`}</div><div class="os-pass-actions">${next ? `<button class="os-button dark" data-nav="tables">Your reservation ${icon('arrow-up-right')}</button><button class="os-calendar-button" data-calendar="${escape(next.id)}" aria-label="Add reservation to calendar">${icon('calendar-days')}</button>` : '<a class="os-button dark" href="/pages/reservations.html">Make it a date <i data-lucide="arrow-up-right"></i></a>'}</div></section>
+  </div>
+  <div class="os-guest-shortcuts"><button data-nav="tables"><span class="os-shortcut-icon">${icon('calendar-days')}</span><span><b>Your evenings</b><small>${upcomingReservations().length} upcoming ${upcomingReservations().length===1?'reservation':'reservations'}</small></span>${icon('chevron-right')}</button><button data-nav="saved"><span class="os-shortcut-icon peach">${icon('heart')}</span><span><b>A little shortlist</b><small>${saved.length} dishes worth returning for</small></span>${icon('chevron-right')}</button><button data-nav="requests"><span class="os-shortcut-icon lavender">${icon('message-square')}</span><span><b>Consider it taken care of</b><small>Your concierge, a note away</small></span>${icon('chevron-right')}</button></div>
+  ${notice?.enabled ? `<div class="os-notice"><span class="os-eyebrow">A NOTE FROM THE HOUSE</span><p>${escape(notice.title || '')} ${escape(notice.message || '')}</p></div>`:''}
+  <section class="os-saved-section"><div class="os-card-head"><div><span class="os-eyebrow">${saved.length ? 'YOU HAVE EXCELLENT TASTE' : 'A FEW HOUSE FAVOURITES'}</span><h2>${saved.length ? 'Still thinking about these?' : 'Something to look forward to.'}</h2></div><button class="os-text-link" data-nav="saved">Your shortlist ${icon('arrow-up-right')}</button></div><div class="os-dish-grid">${dishes.map((d,i)=>`<article class="os-dish-card"><div class="os-dish-image"><img src="${escape(d.image)}" alt="${escape(d.name)}" loading="lazy"><span class="os-dish-tag">${i===0?'THE ONE TO COME BACK FOR':i===1?'A HOUSE SIGNATURE':'MADE TO BE SAVOURED'}</span><button class="os-save-button ${getFavorites().includes(d.id)?'saved':''}" data-home-save="${escape(d.id)}" aria-label="${getFavorites().includes(d.id)?'Unsave':'Save'} ${escape(d.name)}" aria-pressed="${getFavorites().includes(d.id)}">${icon('heart')}</button></div><div class="os-dish-body"><h3>${escape(d.name)}</h3><span>${money(d.price)}</span><p>${escape(d.description || 'Seasonal ingredients. A little fire. The Flavoro way.')}</p><button class="os-text-link" data-fav-bag="${escape(d.id)}">Add to your evening ${icon('plus')}</button></div></article>`).join('')}</div></section>
+  <div class="os-guest-bottom"><a class="os-story-card" href="${story.href}"><img src="${escape(story.image)}" alt="" loading="lazy"><div><span class="os-eyebrow">NOTES FROM THE HEARTH</span><h2>${escape(story.title)}</h2><span class="os-text-link">A little something to read ${icon('arrow-up-right')}</span></div></a><section class="os-taste-card"><span class="os-eyebrow">THE LITTLE DETAILS, REMEMBERED</span>${icon('wine')}<h2>Just the way<br><em>you like it.</em></h2><p>Favourite corners, a wine you love, things the kitchen should know. Tell us what makes it yours.</p><button class="os-text-link" data-nav="account">Make yourself known ${icon('arrow-up-right')}</button></section></div>
+  <footer class="os-footnote"><span>Your table is only the beginning.</span><span>FLAVORO · GUEST CLUB</span><span>Local preview · Your details stay in this browser</span></footer>`
 }
-
-/* ------------------------------------------------------------ reservations */
 
 function reservationCard(reservation) {
   const order = getReservationMealOrder(reservation.id)
@@ -688,6 +531,7 @@ function reservationCard(reservation) {
         <span class="ux-stamp stamp-dim">${icon('flame')} ${escape(KITCHEN_STATUS_LABELS[reservation.kitchenStatus] || 'Queued')}</span>
       </div>
       <div class="ux-res-actions">
+        ${canModify ? `<button type="button" class="ux-btn ghost sm" data-calendar="${escape(reservation.id)}">${icon('calendar-days')}<span>Calendar</span></button>` : ''}
         ${canModify ? `<a class="ux-btn ghost sm" href="/pages/reservations.html?manage=${encodeURIComponent(reservation.id)}">${icon('pencil')}<span>Modify</span></a>` : ''}
         <a class="ux-btn ghost sm" href="/pages/reservations.html?repeat=${encodeURIComponent(reservation.id)}">${icon('rotate-ccw')}<span>Book again</span></a>
         <button type="button" class="ux-btn ghost sm" data-res-expand="${escape(reservation.id)}" aria-expanded="${expandedReservation === reservation.id}">${icon('chevron-down')}<span>Details</span></button>
@@ -879,7 +723,7 @@ function bagPanel() {
 /* --------------------------------------------------------------- requests */
 
 function requestsPanel() {
-  const inquiries = listInquiries()
+  const inquiries = myInquiries()
   const profileEmail = getProfile().email
   const subscribed = isSubscribed(profileEmail)
   const subscription = listDispatchSubscribers().find((item) => item.email === String(profileEmail).toLowerCase())
@@ -887,6 +731,12 @@ function requestsPanel() {
   return `
   ${pageHead('Requests & letter', 'Words to {}', 'the house.', 'Everything you have asked the concierge, and whether the journal letter finds you.')}
 
+  <form id="concierge-form" class="ux-form-card os-concierge-compose">
+    <div><span class="os-eyebrow">A NOTE IS ALL IT TAKES</span><h2>Leave the details to us.</h2><p class="ux-muted">A quiet corner, a special bottle, a celebration in the making. Tell the house what you have in mind. Requests are saved locally, not sent by email.</p></div>
+    <div><label>What can we help with?<select name="topic">${Object.entries(INQUIRY_TOPICS).map(([key,label])=>`<option value="${key}">${escape(label)}</option>`).join('')}</select></label>
+    <label>Your note<textarea name="message" minlength="12" maxlength="1200" rows="3" required placeholder="A few details make all the difference…"></textarea></label>
+    <p id="concierge-error" class="os-form-error" role="alert" hidden></p><button class="ux-btn solid" type="submit">${icon('plus')}<span>Send to the house</span></button></div>
+  </form>
   <section class="ux-block">
     <div class="ux-section-row"><h2>Concierge requests</h2><p class="ux-section-note">Placed from the contact page in this browser.</p></div>
     ${
@@ -900,7 +750,7 @@ function requestsPanel() {
               <span class="ux-stamp stamp-dim">${escape(inquiry.topicLabel || INQUIRY_TOPICS[inquiry.topic] || 'Concierge')}</span>
               <span class="ux-stamp stamp-${escape(inquiry.status === 'new' ? 'pending' : inquiry.status === 'answered' ? 'confirmed' : 'completed')}">${escape(INQUIRY_STATUS[inquiry.status] || inquiry.status)}</span>
             </div>
-            <p class="ux-inquiry-msg">${escape(inquiry.message)}</p>
+            <p class="ux-inquiry-msg">${escape(inquiry.message)}</p>${inquiry.statusNote ? `<div class="os-house-reply"><span class="os-eyebrow">FROM THE HOUSE</span><p>${escape(inquiry.statusNote)}</p></div>` : ''}
             <p class="ux-inquiry-meta">
               ${inquiry.date ? `For ${escape(inquiry.date)}` : ''}
               ${inquiry.partySize ? ` · ${escape(inquiry.partySize)} guests` : ''}
@@ -925,7 +775,7 @@ function requestsPanel() {
         <p><b>Not subscribed yet.</b> Get a short note when a new dispatch is published. No marketing, nothing else.</p>
         <form id="dispatch-form" class="ux-dispatch-form">
           <label class="ux-visually-hidden" for="dispatch-email">Email address</label>
-          <input type="email" id="dispatch-email" required value="${escape(profileEmail)}" placeholder="you@example.com" autocomplete="email">
+          <input type="email" id="dispatch-email" readonly required value="${escape(profileEmail)}" placeholder="you@example.com" autocomplete="email">
           <button type="submit" class="ux-btn solid">${icon('check')}<span>Subscribe</span></button>
         </form>`
       }
@@ -946,7 +796,7 @@ function accountPanel() {
 
   ${
     isPreviewMode && !isSignedIn('user')
-      ? `<div class="ux-demo-banner">${icon('info')}<p>You are browsing as a guest. <a href="/pages/signup.html">Create a local account</a> to keep this data between visits; <a href="/pages/login.html">sign in</a> if you already have one here.</p></div>`
+      ? `<div class="ux-demo-banner">${icon('info')}<p>You are browsing as a guest. <a href="/pages/signup.html">Create a local account</a> for local sign-in; <a href="/pages/login.html">sign in</a> if you already have one here.</p></div>`
       : ''
   }
 
@@ -1016,11 +866,39 @@ const panels = { home: homePanel, tables: tablesPanel, saved: savedPanel, bag: b
 /* ---------------------------------------------------------------- binding */
 
 function bind() {
+  root.querySelector('#concierge-form')?.addEventListener('submit', event => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const profile = getProfile()
+    try {
+      saveInquiry({ name:profile.name, email:profile.email, phone:profile.phone, topic:form.elements.topic.value, message:form.elements.message.value })
+      show('requests')
+      toast('Your note is in the house inbox. Saved in this browser.', 'success')
+    } catch(error) {
+      const el = form.querySelector('#concierge-error')
+      el.hidden = false
+      el.textContent = Object.values(error.fields || {}).join(' ') || error.message
+    }
+  })
   /* panel shortcuts (fact bar, strip cards) */
   root.querySelectorAll('[data-nav]').forEach((button) => {
-    button.addEventListener('click', () => show(button.dataset.nav))
+    button.onclick = () => show(button.dataset.nav)
   })
 
+  root.querySelectorAll('[data-home-save]').forEach(button => button.addEventListener('click', () => {
+    const id = button.dataset.homeSave
+    const list = getFavorites()
+    const removing = list.includes(id)
+    saveFavorites(removing ? list.filter(item=>item!==id) : [...list,id])
+    show('home')
+    toast(removing ? 'Taken off your shortlist.' : 'Saved for your next evening.', 'success')
+  }))
+  root.querySelectorAll('[data-calendar]').forEach(button => button.addEventListener('click', () => {
+    const booking = upcomingReservations().find(r => r.id === button.dataset.calendar)
+    if (!booking) return
+    downloadFile(`flavoro-${booking.reference}.ics`, reservationCalendar(booking), 'text/calendar;charset=utf-8')
+    toast('Your calendar invitation is ready.', 'success')
+  }))
   /* reservations */
   root.querySelectorAll('[data-res-expand]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -1097,7 +975,7 @@ function bind() {
   /* dispatch letter */
   root.querySelector('#dispatch-form')?.addEventListener('submit', (event) => {
     event.preventDefault()
-    const email = clean(root.querySelector('#dispatch-email')?.value)
+    const email = getProfile().email
     if (!email) return
     try {
       const result = subscribeToDispatch(email)
@@ -1165,7 +1043,16 @@ function bind() {
     toast('Taste note added.', 'success')
   })
   root.querySelector('#export-data')?.addEventListener('click', () => {
-    const snapshot = exportSnapshot()
+    const who = customer()
+    const snapshot = {
+      exportedAt: new Date().toISOString(),
+      profile: getProfile(),
+      tasteNotes: getUserPreferences(),
+      favorites: getFavorites(),
+      reservations: who ? getCustomerReservations(who.id) : [],
+      inquiries: myInquiries(),
+      subscription: listDispatchSubscribers().find(i => i.email === String(getProfile().email).toLowerCase()) || null,
+    }
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -1198,5 +1085,8 @@ function linkLedger() {
   }
 }
 
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && root.querySelector('#notif-panel')?.classList.contains('is-open')) closeNotifications()
+})
 linkLedger()
-show('home')
+show(location.hash.slice(1) || 'home')

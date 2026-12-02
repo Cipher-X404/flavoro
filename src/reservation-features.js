@@ -926,7 +926,7 @@ function renderShell(state, settings) {
 
 function renderProgress(state) {
   return `
-    <ol class="rsv-progress" aria-label="Booking progress">
+    <ol class="rsv-progress" tabindex="0" aria-label="Booking progress">
       ${STEPS.map((step) => {
         const status =
           step.n === state.step ? 'is-current' : step.n < state.step ? 'is-complete' : ''

@@ -1610,6 +1610,7 @@ function contact() {
           </div>
 
           <form id="contact-inquiry-form" class="apple-ios-form-card" novalidate>
+            <p class="demo-notice" role="note">Local preview only. Your inquiry is saved in this browser; no message is sent to restaurant staff and no reply is scheduled.</p>
             <!-- Hidden State Inputs -->
             <input type="hidden" id="hidden-inquiry-type" name="inquiry_type" value="table-assistance">
             <input type="hidden" id="hidden-party-size" name="party_size" value="1-2">
@@ -2185,10 +2186,14 @@ function journalArticle(key) {
       ${entry.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join('')}
     </section>`
 
-  const toc = [sections.length ? 'The scene' : null, ...sections.map((entry) => entry.heading), (sidebar?.items?.length || article.closeNote) ? 'What to take away' : null]
-    .filter(Boolean)
-    .map((label, i) => `<li><a href="#art-${i === 0 ? 'scene' : i === sections.length + 1 || !sections.length ? 'takeaway' : `ch-${i}`}"><span>${String(i + 1).padStart(2, '0')}</span>${label}</a></li>`)
-    .join('')
+  // Use the same zero-based chapter IDs as the article body. The scene and
+  // takeaway are independent entries, not offsets into the chapter numbers.
+  const tocEntries = [
+    { label: 'The scene', id: 'art-scene' },
+    ...sections.map((entry, i) => ({ label: entry.heading, id: `art-ch-${i}` })),
+    ...(sidebar?.items?.length || article.closeNote ? [{ label: 'What to take away', id: 'art-takeaway' }] : []),
+  ]
+  const toc = tocEntries.map(({ label, id }, i) => `<li><a href="#${id}"><span>${String(i + 1).padStart(2, '0')}</span>${label}</a></li>`).join('')
 
   return `${header('Blog')}
   <main id="main-content" class="art">

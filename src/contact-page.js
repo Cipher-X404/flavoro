@@ -324,7 +324,7 @@ export function initContactPage() {
         const body = toast.querySelector('.toast-body')
         if (title) title.textContent = `Request logged · ${record.reference}`
         if (body) {
-          body.textContent = `${record.name.split(' ')[0]}, your note is on the ${record.topicLabel.toLowerCase()} desk. Elena’s team answers within four service hours — quote ${record.reference} if you call sooner.`
+          body.textContent = `${record.name.split(' ')[0]}, your ${record.topicLabel.toLowerCase()} inquiry is saved in this browser as ${record.reference}. This is a local preview; no message was sent and no staff reply is scheduled.`
         }
         toast.hidden = false
         gsap.fromTo(

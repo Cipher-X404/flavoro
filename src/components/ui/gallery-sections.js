@@ -524,7 +524,7 @@ export function renderGallerySections() {
     <button type="button" class="lightbox-close" aria-label="Close photograph viewer">
       <i data-lucide="x"></i>
     </button>
-    <img src="" alt="Expanded gallery plate" />
+    <img alt="Expanded gallery plate" />
     <div class="lightbox-controls">
       <button type="button" data-lightbox-prev aria-label="Previous plate">← Previous</button>
       <span data-lightbox-count>1 / 1</span>

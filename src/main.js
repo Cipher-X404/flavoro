@@ -226,7 +226,12 @@ function initialize() {
     menuToggle?.setAttribute('aria-expanded', String(open))
     if (open) {
       menu?.setAttribute('aria-hidden', 'false')
-      menu?.querySelector('[data-menu-close]')?.focus()
+      // Visibility transitions can defer focusability until the next frame.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (menu?.classList.contains('is-open')) {
+          menu.querySelector('[data-menu-close]')?.focus()
+        }
+      }))
     } else {
       menu?.setAttribute('aria-hidden', 'true')
       menuToggle?.focus()
@@ -235,8 +240,10 @@ function initialize() {
   if (menu) menu.setAttribute('aria-hidden', 'true')
   document.querySelector('[data-menu-toggle]')?.addEventListener('click', () => toggleMenu(true))
   document.querySelector('[data-menu-close]')?.addEventListener('click', () => toggleMenu(false))
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu?.classList.contains('is-open')) toggleMenu(false)
+  })
   menu?.addEventListener('keydown', event => {
-    if (event.key === 'Escape') toggleMenu(false)
     if (event.key === 'Tab') {
       const focusable = [...menu.querySelectorAll('a[href], button:not([disabled])')]
       const first = focusable[0], last = focusable[focusable.length - 1]
@@ -266,8 +273,15 @@ function initialize() {
     lightboxTrigger = button
     showLightboxImage(index)
     modal.classList.add('is-open')
-    modal.querySelector('.lightbox-close')?.focus()
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (modal.classList.contains('is-open')) {
+        modal.querySelector('.lightbox-close')?.focus()
+      }
+    }))
   }))
+  modal?.addEventListener('transitionend', event => {
+    if (event.target === modal && modal.classList.contains('is-open') && !modal.contains(document.activeElement)) modal.querySelector('.lightbox-close')?.focus()
+  })
   modal?.querySelector('.lightbox-close')?.addEventListener('click', closeLightbox)
   modal?.querySelector('[data-lightbox-prev]')?.addEventListener('click', () => showLightboxImage(lightboxIndex - 1))
   modal?.querySelector('[data-lightbox-next]')?.addEventListener('click', () => showLightboxImage(lightboxIndex + 1))

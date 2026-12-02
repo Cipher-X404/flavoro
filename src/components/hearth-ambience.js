@@ -139,7 +139,7 @@ export function initHearthAmbienceUI(root = document) {
   const bar = document.createElement('div')
   bar.className = 'hearth-ambience-bar'
   bar.innerHTML = `
-    <button type="button" class="hearth-audio-btn" id="hearth-audio-toggle" aria-label="Toggle wood-fire hearth sound ambience" title="Listen to the live-oak hearth fire">
+    <button type="button" class="hearth-audio-btn" id="hearth-audio-toggle" aria-pressed="false" aria-label="Toggle wood-fire hearth sound ambience" title="Listen to the live-oak hearth fire">
       <span class="hearth-flame-icon">🔥</span>
       <span class="hearth-audio-bars" aria-hidden="true">
         <span class="bar bar-1"></span>
@@ -159,6 +159,7 @@ export function initHearthAmbienceUI(root = document) {
   btn.addEventListener('click', () => {
     const active = hearthSound.toggle()
     btn.classList.toggle('is-playing', active)
+    btn.setAttribute('aria-pressed', String(active))
     if (stateLabel) stateLabel.textContent = active ? 'Listening' : 'Off'
   })
 

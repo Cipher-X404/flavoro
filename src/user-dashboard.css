@@ -1,18 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
-
-/* ===========================================================================
-   THE GUEST CARD — Flavoro Guest Club.
-
-   The kitchen works on cream paper (The Pass, admin-dashboard.css). The
-   guest holds the counterfoil: the same printed grammar — ink rules, rubber
-   stamps, tabular serif numerals, a ticket rail, docket tabs, a typed
-   summary line — struck on midnight card stock in burnt orange.
-
-   House rules, shared with The Pass: flat colour only. No gradients, no
-   glows, no blur, no rounded glass. Corners are square or 2px. Status is a
-   stamp, not a pill. Empty states are sentences, not icon blocks. Every
-   figure is read from the stores.
-   =========================================================================== */
+/* Workflow structure is layered so Flavoro OS always wins, including when
+   Vite extracts shared CSS ahead of entrypoint CSS in production. */
+@layer dashboard-structure {
+/* Structural styles for the restaurant workflows. Visual language: dashboard-os.css. */
 
 :root {
   --bg: #131009;
@@ -699,4 +688,6 @@ button.ux-run-part:hover b { color: var(--orange); border-bottom-color: var(--or
   .ux-toast-pill { max-width: none; }
   .ux-rail-item { min-width: 68px; padding: 9px 8px; }
   .ux-rail-item span { font-size: 8.5px; letter-spacing: 0.14em; }
+}
+
 }
